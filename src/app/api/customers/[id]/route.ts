@@ -1,0 +1,60 @@
+import { NextResponse } from "next/server";
+import { requireApiBusinessContext } from "@/lib/api-auth";
+import { customerSchema } from "@/lib/validators";
+
+export async function PATCH(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const ctx = await requireApiBusinessContext(["owner", "admin", "manager", "cashier"]);
+  if ("error" in ctx) return ctx.error;
+
+  const { id } = await params;
+  const body = await request.json().catch(() => null);
+  const parsed = customerSchema.partial().safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? "Data pelanggan tidak valid" },
+      { status: 400 }
+    );
+  }
+
+  const { data, error } = await ctx.supabase
+    .from("customers")
+    .update(parsed.data)
+    .eq("id", id)
+    .eq("business_id", ctx.businessId)
+    .select()
+    .single();
+
+  if (error || !data) {
+    return NextResponse.json(
+      { error: error?.message ?? "Pelanggan tidak ditemukan" },
+      { status: 404 }
+    );
+  }
+
+  return NextResponse.json({ customer: data });
+}
+
+export async function DELETE(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const ctx = await requireApiBusinessContext(["owner", "admin", "manager"]);
+  if ("error" in ctx) return ctx.error;
+
+  const { id } = await params;
+
+  const { error } = await ctx.supabase
+    .from("customers")
+    .delete()
+    .eq("id", id)
+    .eq("business_id", ctx.businessId);
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 400 });
+  }
+
+  return NextResponse.json({ ok: true });
+}

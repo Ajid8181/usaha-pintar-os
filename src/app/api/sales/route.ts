@@ -1,0 +1,53 @@
+import { NextResponse } from "next/server";
+import { requireApiBusinessContext } from "@/lib/api-auth";
+import { saleSchema } from "@/lib/validators";
+
+export async function GET() {
+  const ctx = await requireApiBusinessContext();
+  if ("error" in ctx) return ctx.error;
+
+  const { data, error } = await ctx.supabase
+    .from("sales")
+    .select("*, customers(id, name, phone)")
+    .eq("business_id", ctx.businessId)
+    .order("sold_at", { ascending: false })
+    .limit(200);
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ sales: data ?? [] });
+}
+
+export async function POST(request: Request) {
+  const ctx = await requireApiBusinessContext(["owner", "admin", "manager", "cashier"]);
+  if ("error" in ctx) return ctx.error;
+
+  const body = await request.json().catch(() => null);
+  const parsed = saleSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? "Data transaksi tidak valid" },
+      { status: 400 }
+    );
+  }
+
+  const { data, error } = await ctx.supabase.rpc("create_sale_atomic", {
+    p_business_id: ctx.businessId,
+    p_customer_id: parsed.data.customer_id ?? null,
+    p_payment_method: parsed.data.payment_method,
+    p_discount: parsed.data.discount,
+    p_notes: parsed.data.notes,
+    p_items: parsed.data.items,
+  });
+
+  if (error || !data) {
+    return NextResponse.json(
+      { error: error?.message ?? "Gagal memproses transaksi" },
+      { status: 400 }
+    );
+  }
+
+  return NextResponse.json({ sale: data }, { status: 201 });
+}

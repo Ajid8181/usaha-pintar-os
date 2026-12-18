@@ -1,0 +1,218 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Loader2, Search, Trash2, UserPlus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import type { Customer } from "@/types/database";
+
+interface CustomersManagerProps {
+  initialCustomers: Customer[];
+  canAddEdit: boolean;
+  canDelete: boolean;
+}
+
+export function CustomersManager({
+  initialCustomers,
+  canAddEdit,
+  canDelete,
+}: CustomersManagerProps) {
+  const router = useRouter();
+  const [customers, setCustomers] = useState<Customer[]>(initialCustomers);
+  const [search, setSearch] = useState("");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [address, setAddress] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const filtered = customers.filter((c) => {
+    const q = search.toLowerCase();
+    return (
+      c.name.toLowerCase().includes(q) ||
+      c.phone.toLowerCase().includes(q) ||
+      c.email.toLowerCase().includes(q)
+    );
+  });
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+
+    try {
+      const res = await fetch("/api/customers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, phone, email, address }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Gagal menambah pelanggan");
+        return;
+      }
+
+      setCustomers((prev) => [data.customer, ...prev]);
+      setName("");
+      setPhone("");
+      setEmail("");
+      setAddress("");
+      router.refresh();
+    } catch {
+      setError("Terjadi kesalahan jaringan");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleDelete(id: string, custName: string) {
+    if (!confirm(`Hapus data pelanggan "${custName}"?`)) return;
+    const res = await fetch(`/api/customers/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setCustomers((prev) => prev.filter((c) => c.id !== id));
+      router.refresh();
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Manajemen Pelanggan</h1>
+        <p className="text-sm text-slate-500">
+          Kelola data pelanggan tetap untuk pencatatan transaksi kasir dan loyalitas
+        </p>
+      </div>
+
+      {canAddEdit && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Tambah Pelanggan Baru</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {error && (
+                <div className="sm:col-span-2 lg:col-span-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+                  {error}
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <Label htmlFor="c-name">Nama Pelanggan *</Label>
+                <Input
+                  id="c-name"
+                  required
+                  placeholder="Ibu Siti"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="c-phone">No. HP / WhatsApp</Label>
+                <Input
+                  id="c-phone"
+                  placeholder="0812xxxxxxxx"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="c-email">Email</Label>
+                <Input
+                  id="c-email"
+                  type="email"
+                  placeholder="pelanggan@email.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="c-addr">Alamat</Label>
+                <Input
+                  id="c-addr"
+                  placeholder="Alamat singkat"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                />
+              </div>
+
+              <div className="sm:col-span-2 lg:col-span-4 flex justify-end">
+                <Button type="submit" disabled={loading}>
+                  {loading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <UserPlus className="h-4 w-4" />
+                  )}
+                  Simpan Pelanggan
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      <Card>
+        <CardHeader>
+          <div className="relative max-w-sm">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Input
+              className="pl-9"
+              placeholder="Cari nama, telepon, atau email..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        </CardHeader>
+        <CardContent>
+          {filtered.length === 0 ? (
+            <p className="py-8 text-center text-sm text-slate-500">
+              Belum ada data pelanggan.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs text-slate-500">
+                    <th className="pb-3 font-medium">Nama</th>
+                    <th className="pb-3 font-medium">Telepon</th>
+                    <th className="pb-3 font-medium">Email</th>
+                    <th className="pb-3 font-medium">Alamat</th>
+                    {canDelete && <th className="pb-3 font-medium text-right">Aksi</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filtered.map((c) => (
+                    <tr key={c.id}>
+                      <td className="py-3 font-medium text-slate-900">{c.name}</td>
+                      <td className="py-3 text-slate-600">{c.phone || "-"}</td>
+                      <td className="py-3 text-slate-600">{c.email || "-"}</td>
+                      <td className="py-3 text-slate-600">{c.address || "-"}</td>
+                      {canDelete && (
+                        <td className="py-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(c.id, c.name)}
+                            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                            title="Hapus pelanggan"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
