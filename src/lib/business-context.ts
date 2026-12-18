@@ -38,30 +38,36 @@ export async function getActiveBusinessContext(
     redirect("/login");
   }
 
-  const [{ data: profileData }, { data: membershipData }] = await Promise.all([
+  const [{ data: profileData }, { data: memberRows }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
     supabase
       .from("business_members")
-      .select("business_id, role, businesses(*)")
+      .select("business_id, role")
       .eq("user_id", user.id)
       .order("created_at", { ascending: true }),
   ]);
 
-  const rawMemberships = (membershipData ?? []) as unknown as Array<{
-    business_id: string;
-    role: BusinessRole;
-    businesses: Business | null;
-  }>;
+  const businessIds = (memberRows ?? []).map((m) => m.business_id as string);
+  const { data: businessRows } =
+    businessIds.length > 0
+      ? await supabase.from("businesses").select("*").in("id", businessIds)
+      : { data: [] };
 
-  const memberships: BusinessMembershipWithBusiness[] = rawMemberships
-    .filter((m): m is { business_id: string; role: BusinessRole; businesses: Business } =>
-      Boolean(m.businesses)
-    )
-    .map((m) => ({
-      business_id: m.business_id,
-      role: m.role,
-      businesses: m.businesses,
-    }));
+  const businessMap = new Map(
+    ((businessRows ?? []) as Business[]).map((b) => [b.id, b])
+  );
+
+  const memberships: BusinessMembershipWithBusiness[] = (memberRows ?? [])
+    .map((m) => {
+      const biz = businessMap.get(m.business_id as string);
+      if (!biz) return null;
+      return {
+        business_id: m.business_id as string,
+        role: m.role as BusinessRole,
+        businesses: biz,
+      };
+    })
+    .filter((m): m is BusinessMembershipWithBusiness => m !== null);
 
   const cookieStore = await cookies();
   const requestedBusinessId = cookieStore.get(ACTIVE_BUSINESS_COOKIE)?.value;
