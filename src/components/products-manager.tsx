@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Edit2, Loader2, PackagePlus, Search, Trash2, X } from "lucide-react";
+import { Download, Edit2, Loader2, PackagePlus, Search, Trash2, Upload, X } from "lucide-react";
+import { buildCsvContent } from "@/lib/csv";
 import { formatIDR } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,66 @@ export function ProductsManager({ initialProducts, canEdit }: ProductsManagerPro
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [importMsg, setImportMsg] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  function handleExportCsv() {
+    const rows = [
+      ["name", "sku", "category", "unit", "cost_price", "sell_price", "stock", "min_stock"],
+      ...products.map((p) => [
+        p.name,
+        p.sku,
+        p.category,
+        p.unit,
+        p.cost_price,
+        p.sell_price,
+        p.stock,
+        p.min_stock,
+      ]),
+    ];
+    const csv = buildCsvContent(rows);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "produk-usaha-pintar.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function handleImportCsv(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportMsg(null);
+    setError(null);
+    setImporting(true);
+    try {
+      const text = await file.text();
+      const res = await fetch("/api/products/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ csv: text }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Gagal mengimpor file CSV.");
+        return;
+      }
+      if (Array.isArray(data.products)) {
+        setProducts((prev) => [...data.products, ...prev]);
+      }
+      setImportMsg(
+        `Berhasil menambahkan ${data.imported} produk${data.skipped ? ` (${data.skipped} baris dilewati)` : ""}.`
+      );
+      router.refresh();
+    } catch {
+      setError("Gagal membaca file CSV.");
+    } finally {
+      setImporting(false);
+      e.target.value = "";
+    }
+  }
 
   const filtered = products.filter((p) => {
     const q = search.toLowerCase();
@@ -131,18 +192,50 @@ export function ProductsManager({ initialProducts, canEdit }: ProductsManagerPro
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Manajemen Produk</h1>
-          <p className="text-sm text-slate-500">
-            Kelola katalog barang, harga modal (HPP), harga jual, dan batas stok minimum
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Daftar Produk</h1>
+          <p className="text-sm text-slate-600">
+            Atur barang jualan, harga modal, harga jual, dan batas pengingat stok menipis.
           </p>
         </div>
-        {canEdit && (
-          <Button onClick={openCreate}>
-            <PackagePlus className="h-4 w-4" />
-            Tambah Produk
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={handleExportCsv} disabled={products.length === 0}>
+            <Download className="h-4 w-4" />
+            Unduh CSV
           </Button>
-        )}
+          {canEdit && (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".csv,text/csv"
+                className="hidden"
+                onChange={handleImportCsv}
+              />
+              <Button
+                variant="outline"
+                disabled={importing}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                Impor CSV
+              </Button>
+              <Button onClick={openCreate}>
+                <PackagePlus className="h-4 w-4" />
+                Tambah Produk
+              </Button>
+            </>
+          )}
+        </div>
       </div>
+
+      {importMsg && (
+        <div
+          role="status"
+          className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800"
+        >
+          {importMsg}
+        </div>
+      )}
 
       {showForm && canEdit && (
         <Card className="border-emerald-200">

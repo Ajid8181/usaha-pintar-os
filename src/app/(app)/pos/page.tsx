@@ -30,6 +30,9 @@ export default async function PosPage() {
 
   return (
     <PosTerminal
+      businessName={ctx.activeBusiness!.name}
+      businessPhone={ctx.activeBusiness!.phone}
+      businessAddress={ctx.activeBusiness!.address}
       products={(products ?? []) as Product[]}
       customers={(customers ?? []) as Customer[]}
     />

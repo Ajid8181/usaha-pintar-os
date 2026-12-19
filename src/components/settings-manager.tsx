@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Save, Trash2, UserPlus } from "lucide-react";
+import { Download, Loader2, LogOut, Save, Shield, Trash2, UserPlus } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 import { ASSIGNABLE_ROLES, ROLE_DESCRIPTIONS, ROLE_LABELS } from "@/lib/rbac";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -391,6 +392,69 @@ export function SettingsManager({
               </div>
             ))}
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Privacy, Data Export & Session Security (UU PDP No. 27/2022) */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Shield className="h-4 w-4 text-emerald-600" />
+            Privasi, Data & Keamanan Akun
+          </CardTitle>
+          <CardDescription>
+            Kelola salinan data usaha Anda dan sesi login sesuai UU Pelindungan Data Pribadi.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-slate-900">Unduh Salinan Data Usaha</p>
+              <p className="text-xs text-slate-600">
+                Ekspor profil, produk, pelanggan, penjualan, dan pengeluaran dalam format JSON.
+              </p>
+            </div>
+            {canManageBusiness ? (
+              <a
+                href="/api/export"
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-900 hover:bg-slate-100"
+              >
+                <Download className="h-4 w-4" />
+                Ekspor JSON
+              </a>
+            ) : (
+              <Badge variant="secondary">Khusus Pemilik / Admin</Badge>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-slate-900">Keluar dari Semua Perangkat</p>
+              <p className="text-xs text-slate-600">
+                Gunakan jika HP Anda hilang atau pernah masuk di perangkat orang lain.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={async () => {
+                const supabase = createClient();
+                await supabase.auth.signOut({ scope: "global" });
+                window.location.assign("/login");
+              }}
+            >
+              <LogOut className="h-4 w-4" />
+              Keluar Semua Sesi
+            </Button>
+          </div>
+
+          <p className="text-xs text-slate-600">
+            Ingin mengajukan penghapusan akun & data pribadi? Silakan baca prosedur di halaman{" "}
+            <a href="/privacy" className="font-semibold text-emerald-700 hover:underline">
+              Kebijakan Privasi
+            </a>
+            .
+          </p>
         </CardContent>
       </Card>
     </div>

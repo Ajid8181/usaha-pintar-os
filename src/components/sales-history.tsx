@@ -17,25 +17,27 @@ interface SalesHistoryProps {
 export function SalesHistory({ initialSales, canVoid }: SalesHistoryProps) {
   const router = useRouter();
   const [sales, setSales] = useState<Sale[]>(initialSales);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [voidingId, setVoidingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleVoid(sale: Sale) {
-    if (!confirm(`Batalkan transaksi ${sale.invoice_number}? Stok produk akan dikembalikan.`)) {
-      return;
-    }
-
+    setError(null);
     setVoidingId(sale.id);
     try {
       const res = await fetch(`/api/sales/${sale.id}/void`, { method: "POST" });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error ?? "Gagal membatalkan transaksi");
+        setError(data.error ?? "Gagal membatalkan transaksi.");
         return;
       }
       setSales((prev) =>
         prev.map((s) => (s.id === sale.id ? { ...s, status: "voided" } : s))
       );
+      setConfirmingId(null);
       router.refresh();
+    } catch {
+      setError("Koneksi internet terganggu saat membatalkan transaksi.");
     } finally {
       setVoidingId(null);
     }
@@ -45,10 +47,19 @@ export function SalesHistory({ initialSales, canVoid }: SalesHistoryProps) {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">Riwayat Penjualan</h1>
-        <p className="text-sm text-slate-500">
-          Daftar seluruh transaksi penjualan dan pembatalan (void) yang mengembalikan stok
+        <p className="text-sm text-slate-600">
+          Daftar semua transaksi. Jika ada salah catat, batalkan agar stok kembali otomatis.
         </p>
       </div>
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        >
+          {error}
+        </div>
+      )}
 
       <Card>
         <CardHeader>
@@ -58,19 +69,19 @@ export function SalesHistory({ initialSales, canVoid }: SalesHistoryProps) {
         <CardContent>
           {sales.length === 0 ? (
             <p className="py-8 text-center text-sm text-slate-500">
-              Belum ada transaksi penjualan.
+              Belum ada transaksi penjualan tercatat.
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 text-xs text-slate-500">
-                    <th className="pb-3 font-medium">Invoice</th>
-                    <th className="pb-3 font-medium">Tanggal</th>
+                  <tr className="border-b border-slate-200 text-xs text-slate-600">
+                    <th className="pb-3 font-medium">No. Struk</th>
+                    <th className="pb-3 font-medium">Waktu</th>
                     <th className="pb-3 font-medium">Pelanggan</th>
-                    <th className="pb-3 font-medium">Metode</th>
+                    <th className="pb-3 font-medium">Bayar</th>
                     <th className="pb-3 font-medium text-right">Total</th>
-                    <th className="pb-3 font-medium text-right">Laba Kotor</th>
+                    <th className="pb-3 font-medium text-right">Untung Kotor</th>
                     <th className="pb-3 font-medium text-right">Status</th>
                     {canVoid && <th className="pb-3 font-medium text-right">Aksi</th>}
                   </tr>
@@ -101,21 +112,38 @@ export function SalesHistory({ initialSales, canVoid }: SalesHistoryProps) {
                       </td>
                       {canVoid && (
                         <td className="py-3 text-right">
-                          {sale.status === "completed" && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              disabled={voidingId === sale.id}
-                              onClick={() => handleVoid(sale)}
-                            >
-                              {voidingId === sale.id ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
+                          {sale.status === "completed" &&
+                            (confirmingId === sale.id ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <Button
+                                  variant="destructive"
+                                  size="sm"
+                                  disabled={voidingId === sale.id}
+                                  onClick={() => handleVoid(sale)}
+                                >
+                                  {voidingId === sale.id && (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  )}
+                                  Ya, Batalkan
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => setConfirmingId(null)}
+                                >
+                                  Batal
+                                </Button>
+                              </div>
+                            ) : (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setConfirmingId(sale.id)}
+                              >
                                 <Ban className="h-3.5 w-3.5 text-rose-600" />
-                              )}
-                              Void
-                            </Button>
-                          )}
+                                Batalkan
+                              </Button>
+                            ))}
                         </td>
                       )}
                     </tr>
