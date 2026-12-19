@@ -51,7 +51,7 @@ export default function AboutPage() {
             sekaligus aman saat usaha berkembang ke banyak cabang dan punya tim kasir.
           </p>
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-            <strong>Catatan Identitas Perusahaan (DUMMY / PERLU REVIEW HUKUM):</strong> Cantumkan
+            <strong>Catatan Identitas Perusahaan (PERLU REVIEW HUKUM):</strong> Cantumkan
             nama badan hukum, alamat kantor resmi, nomor WhatsApp CS, dan email resmi sebelum
             promosi publik skala luas.
           </div>

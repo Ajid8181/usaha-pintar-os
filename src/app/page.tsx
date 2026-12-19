@@ -55,64 +55,12 @@ const STEPS = [
   {
     step: "2",
     title: "Masukkan Produk Pertama",
-    desc: "Tambahkan barang jualan satu per satu, unggah lewat CSV, atau coba dulu dengan data contoh.",
+    desc: "Tambahkan barang jualan satu per satu atau unggah sekaligus lewat file CSV.",
   },
   {
     step: "3",
     title: "Catat Penjualan & Lihat Untung",
     desc: "Mulai transaksi di kasir, kirim struk lewat WhatsApp atau cetak, dan pantau untung bersih langsung.",
-  },
-];
-
-const DUMMY_TESTIMONIALS = [
-  {
-    quote:
-      "Sekarang sebelum tutup warung saya tinggal buka HP, langsung kelihatan laku berapa dan untung bersihnya berapa.",
-    author: "Bu Sari (DUMMY)",
-    role: "Contoh — Warung Sembako, Bekasi",
-  },
-  {
-    quote:
-      "Kasir cukup pegang layar jualan saja, data harga modal dan laporan tetap aman di akun saya.",
-    author: "Raka (DUMMY)",
-    role: "Contoh — Kedai Kopi, Bandung",
-  },
-  {
-    quote:
-      "Enak sekali karena ada pengingat stok menipis, jadi tidak pernah kehabisan barang laris di akhir pekan.",
-    author: "Mbak Dewi (DUMMY)",
-    role: "Contoh — Toko Baju, Surabaya",
-  },
-];
-
-const PLANS = [
-  {
-    name: "Mulai Gratis",
-    price: "Rp0",
-    period: "selamanya",
-    desc: "Cocok untuk warung dan usaha rumahan yang baru mulai rapi.",
-    features: [
-      "Kasir HP & struk WhatsApp / cetak",
-      "Produk, stok, dan pengingat menipis",
-      "Catatan pengeluaran & untung bersih",
-      "Ekspor laporan CSV & PDF",
-    ],
-    cta: "Mulai Gratis",
-    highlighted: false,
-  },
-  {
-    name: "Berkembang (DUMMY)",
-    price: "Rp99.000",
-    period: "per bulan",
-    desc: "Rencana paket untuk toko ramai dan usaha banyak cabang. Harga indikatif.",
-    features: [
-      "Semua fitur paket Gratis",
-      "Multi-cabang & banyak staf",
-      "Pengaturan peran Owner, Admin, Manajer, Kasir, Pengamat",
-      "Dukungan prioritas via WhatsApp",
-    ],
-    cta: "Coba Dulu Gratis",
-    highlighted: true,
   },
 ];
 
@@ -189,7 +137,6 @@ export default function LandingPage() {
           <nav aria-label="Navigasi utama" className="hidden items-center gap-6 text-sm font-medium text-slate-600 md:flex">
             <a href="#fitur" className="hover:text-emerald-700">Fitur</a>
             <a href="#cara-kerja" className="hover:text-emerald-700">Cara Kerja</a>
-            <a href="#harga" className="hover:text-emerald-700">Paket</a>
             <a href="#faq" className="hover:text-emerald-700">FAQ</a>
           </nav>
 
@@ -250,7 +197,7 @@ export default function LandingPage() {
           <div className="mx-auto mt-12 max-w-4xl rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
             <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <p className="text-xs font-medium text-slate-500">Contoh Tampilan Ringkasan (DATA ILUSTRASI)</p>
+                <p className="text-xs font-medium text-slate-500">Tampilan Ringkasan Usaha</p>
                 <p className="text-base font-bold text-slate-900">Kopi & Warung Nusantara</p>
               </div>
               <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
@@ -328,86 +275,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Testimonials (Explicitly marked DUMMY) */}
-        <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-          <div className="mx-auto max-w-2xl text-center">
-            <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
-              Contoh Tampilan Testimoni (DUMMY)
-            </span>
-            <h2 className="mt-3 text-2xl font-bold text-slate-900 sm:text-3xl">
-              Cerita Pemilik Usaha
-            </h2>
-          </div>
-          <div className="mt-8 grid gap-5 md:grid-cols-3">
-            {DUMMY_TESTIMONIALS.map((item) => (
-              <figure
-                key={item.author}
-                className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
-              >
-                <blockquote className="text-sm leading-relaxed text-slate-700">
-                  &ldquo;{item.quote}&rdquo;
-                </blockquote>
-                <figcaption className="mt-4 border-t border-slate-100 pt-3">
-                  <p className="text-sm font-semibold text-slate-900">{item.author}</p>
-                  <p className="text-xs text-slate-500">{item.role}</p>
-                </figcaption>
-              </figure>
-            ))}
-          </div>
-        </section>
-
-        {/* Pricing */}
-        <section id="harga" className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-          <div className="mx-auto max-w-2xl text-center">
-            <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">
-              Paket Jelas & Ramah UMKM
-            </h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Mulai gratis tanpa risiko. Harga paket berbayar masih bersifat indikatif (DUMMY).
-            </p>
-          </div>
-          <div className="mx-auto mt-8 grid max-w-4xl gap-5 md:grid-cols-2">
-            {PLANS.map((plan) => (
-              <div
-                key={plan.name}
-                className={`flex flex-col justify-between rounded-2xl border p-6 ${
-                  plan.highlighted
-                    ? "border-emerald-300 bg-white shadow-sm ring-1 ring-emerald-200"
-                    : "border-slate-200 bg-white"
-                }`}
-              >
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900">{plan.name}</h3>
-                  <p className="mt-1 text-sm text-slate-600">{plan.desc}</p>
-                  <p className="mt-5 flex items-baseline gap-1.5">
-                    <span className="text-3xl font-extrabold text-slate-900">{plan.price}</span>
-                    <span className="text-sm text-slate-500">/ {plan.period}</span>
-                  </p>
-                  <ul className="mt-5 space-y-2.5 text-sm text-slate-700">
-                    {plan.features.map((f) => (
-                      <li key={f} className="flex items-start gap-2">
-                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
-                        <span>{f}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <Link
-                  href="/register"
-                  className={`mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold ${
-                    plan.highlighted
-                      ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                      : "bg-slate-900 text-white hover:bg-slate-800"
-                  }`}
-                >
-                  {plan.cta}
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-              </div>
-            ))}
-          </div>
-        </section>
-
         {/* Role Banner */}
         <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
           <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
@@ -461,16 +328,16 @@ export default function LandingPage() {
               Butuh bantuan menyiapkan toko pertama Anda?
             </p>
             <p className="mt-1 text-sm text-emerald-800">
-              Tim kami siap membantu lewat WhatsApp. (Nomor placeholder — ganti sebelum rilis komersial)
+              Tim kami siap membantu lewat WhatsApp di +62 821-3904-831.
             </p>
             <a
-              href="https://wa.me/6281200000000?text=Halo%20Usaha%20Pintar%20OS%2C%20saya%20mau%20tanya%20tentang%20aplikasi."
+              href="https://wa.me/628213904831?text=Halo%20Usaha%20Pintar%20OS%2C%20saya%20mau%20tanya%20tentang%20aplikasi."
               target="_blank"
               rel="noopener noreferrer"
               className="mt-4 inline-flex h-11 items-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white hover:bg-emerald-700"
             >
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              Chat WhatsApp Support (DUMMY)
+              Chat WhatsApp Support
             </a>
           </div>
         </section>

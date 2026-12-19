@@ -93,7 +93,7 @@ export default function PrivacyPage() {
             <h2 className="text-base font-semibold text-slate-900">5. Kontak Pelindungan Data</h2>
             <p>
               Untuk pertanyaan terkait data pribadi atau permintaan penghapusan akun, hubungi kami
-              di <span className="font-medium text-slate-900">support@usahapintar.id (DUMMY — ganti email resmi)</span>.
+              di <span className="font-medium text-slate-900">WhatsApp +62 821-3904-831</span>.
             </p>
           </section>
         </article>
