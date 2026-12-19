@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireApiBusinessContext } from "@/lib/api-auth";
+import { recordAuditLog } from "@/lib/audit";
+import { isUuid } from "@/lib/security";
 
 export async function POST(
   _request: Request,
@@ -9,6 +11,9 @@ export async function POST(
   if ("error" in ctx) return ctx.error;
 
   const { id } = await params;
+  if (!isUuid(id)) {
+    return NextResponse.json({ error: "ID transaksi tidak valid" }, { status: 400 });
+  }
 
   const { data, error } = await ctx.supabase.rpc("void_sale_atomic", {
     p_business_id: ctx.businessId,
@@ -18,6 +23,15 @@ export async function POST(
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
+
+  await recordAuditLog(ctx.supabase, {
+    businessId: ctx.businessId,
+    actorId: ctx.user.id,
+    action: "sale.void",
+    entityType: "sales",
+    entityId: id,
+    metadata: { invoice_number: data?.invoice_number ?? null },
+  });
 
   return NextResponse.json({ sale: data });
 }

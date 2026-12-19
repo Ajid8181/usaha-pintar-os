@@ -1,8 +1,8 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { ACTIVE_BUSINESS_COOKIE } from "@/lib/business-context";
+import { isHttpsRequest } from "@/lib/security";
 
 const switchSchema = z.object({
   businessId: z.string().uuid("ID bisnis tidak valid"),
@@ -39,13 +39,14 @@ export async function POST(request: Request) {
     );
   }
 
-  const cookieStore = await cookies();
-  cookieStore.set(ACTIVE_BUSINESS_COOKIE, parsed.data.businessId, {
+  const response = NextResponse.json({ ok: true, businessId: parsed.data.businessId });
+  response.cookies.set(ACTIVE_BUSINESS_COOKIE, parsed.data.businessId, {
     httpOnly: true,
     sameSite: "lax",
+    secure: isHttpsRequest(request),
     path: "/",
     maxAge: 60 * 60 * 24 * 30,
   });
 
-  return NextResponse.json({ ok: true, businessId: parsed.data.businessId });
+  return response;
 }

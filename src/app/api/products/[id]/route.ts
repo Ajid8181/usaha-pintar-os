@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireApiBusinessContext } from "@/lib/api-auth";
+import { recordAuditLog } from "@/lib/audit";
+import { isUuid } from "@/lib/security";
 import { productSchema } from "@/lib/validators";
 
 export async function PATCH(
@@ -10,6 +12,10 @@ export async function PATCH(
   if ("error" in ctx) return ctx.error;
 
   const { id } = await params;
+  if (!isUuid(id)) {
+    return NextResponse.json({ error: "ID produk tidak valid" }, { status: 400 });
+  }
+
   const body = await request.json().catch(() => null);
   const parsed = productSchema.partial().safeParse(body);
   if (!parsed.success) {
@@ -22,6 +28,13 @@ export async function PATCH(
   // Prevent direct stock overwrite through product edit; stock changes go through /api/stock
   const { stock: _ignoredStock, ...safeUpdate } = parsed.data;
   void _ignoredStock;
+
+  const { data: before } = await ctx.supabase
+    .from("products")
+    .select("cost_price, sell_price, name")
+    .eq("id", id)
+    .eq("business_id", ctx.businessId)
+    .maybeSingle();
 
   const { data, error } = await ctx.supabase
     .from("products")
@@ -38,6 +51,28 @@ export async function PATCH(
     );
   }
 
+  const priceChanged =
+    before &&
+    ((safeUpdate.cost_price !== undefined && Number(before.cost_price) !== Number(safeUpdate.cost_price)) ||
+      (safeUpdate.sell_price !== undefined && Number(before.sell_price) !== Number(safeUpdate.sell_price)));
+
+  if (priceChanged) {
+    await recordAuditLog(ctx.supabase, {
+      businessId: ctx.businessId,
+      actorId: ctx.user.id,
+      action: "product.price_change",
+      entityType: "products",
+      entityId: id,
+      metadata: {
+        name: data.name,
+        old_cost_price: before.cost_price,
+        new_cost_price: data.cost_price,
+        old_sell_price: before.sell_price,
+        new_sell_price: data.sell_price,
+      },
+    });
+  }
+
   return NextResponse.json({ product: data });
 }
 
@@ -49,6 +84,9 @@ export async function DELETE(
   if ("error" in ctx) return ctx.error;
 
   const { id } = await params;
+  if (!isUuid(id)) {
+    return NextResponse.json({ error: "ID produk tidak valid" }, { status: 400 });
+  }
 
   const { error } = await ctx.supabase
     .from("products")
@@ -59,6 +97,14 @@ export async function DELETE(
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
+
+  await recordAuditLog(ctx.supabase, {
+    businessId: ctx.businessId,
+    actorId: ctx.user.id,
+    action: "product.delete",
+    entityType: "products",
+    entityId: id,
+  });
 
   return NextResponse.json({ ok: true });
 }

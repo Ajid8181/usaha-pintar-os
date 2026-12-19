@@ -55,6 +55,7 @@ export const saleSchema = z.object({
   }),
   discount: z.coerce.number().min(0, "Diskon tidak boleh negatif").default(0),
   notes: z.string().trim().max(300).optional().default(""),
+  idempotency_key: z.string().trim().min(8).max(120).optional(),
   items: z.array(saleItemInputSchema).min(1, "Pilih minimal 1 produk"),
 });
 

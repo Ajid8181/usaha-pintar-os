@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireApiBusinessContext } from "@/lib/api-auth";
+import { recordAuditLog } from "@/lib/audit";
+import { isUuid } from "@/lib/security";
 
 const roleUpdateSchema = z.object({
   role: z.enum(["admin", "manager", "cashier", "viewer"], {
@@ -16,6 +18,10 @@ export async function PATCH(
   if ("error" in ctx) return ctx.error;
 
   const { id } = await params;
+  if (!isUuid(id)) {
+    return NextResponse.json({ error: "ID anggota tidak valid" }, { status: 400 });
+  }
+
   const body = await request.json().catch(() => null);
   const parsed = roleUpdateSchema.safeParse(body);
   if (!parsed.success) {
@@ -41,6 +47,15 @@ export async function PATCH(
     );
   }
 
+  await recordAuditLog(ctx.supabase, {
+    businessId: ctx.businessId,
+    actorId: ctx.user.id,
+    action: "member.role_change",
+    entityType: "business_members",
+    entityId: id,
+    metadata: { new_role: parsed.data.role },
+  });
+
   return NextResponse.json({ member: data });
 }
 
@@ -52,6 +67,9 @@ export async function DELETE(
   if ("error" in ctx) return ctx.error;
 
   const { id } = await params;
+  if (!isUuid(id)) {
+    return NextResponse.json({ error: "ID anggota tidak valid" }, { status: 400 });
+  }
 
   const { error } = await ctx.supabase
     .from("business_members")
@@ -63,6 +81,14 @@ export async function DELETE(
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
+
+  await recordAuditLog(ctx.supabase, {
+    businessId: ctx.businessId,
+    actorId: ctx.user.id,
+    action: "member.remove",
+    entityType: "business_members",
+    entityId: id,
+  });
 
   return NextResponse.json({ ok: true });
 }

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireApiBusinessContext } from "@/lib/api-auth";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/security";
 import { saleSchema } from "@/lib/validators";
 
 export async function GET() {
@@ -21,6 +23,15 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const ip = getClientIp(request);
+  const rl = checkRateLimit(`sales:${ip}`, 60, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak permintaan transaksi. Silakan tunggu sebentar." },
+      { status: 429 }
+    );
+  }
+
   const ctx = await requireApiBusinessContext(["owner", "admin", "manager", "cashier"]);
   if ("error" in ctx) return ctx.error;
 
@@ -40,6 +51,7 @@ export async function POST(request: Request) {
     p_discount: parsed.data.discount,
     p_notes: parsed.data.notes,
     p_items: parsed.data.items,
+    p_idempotency_key: parsed.data.idempotency_key ?? null,
   });
 
   if (error || !data) {

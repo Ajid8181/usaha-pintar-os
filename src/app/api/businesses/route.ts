@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { recordAuditLog } from "@/lib/audit";
+import { isHttpsRequest, isUuid } from "@/lib/security";
 import { businessSchema } from "@/lib/validators";
 import { ACTIVE_BUSINESS_COOKIE } from "@/lib/business-context";
 
@@ -36,15 +38,11 @@ export async function POST(request: Request) {
     );
   }
 
-  const isHttps =
-    request.headers.get("x-forwarded-proto") === "https" ||
-    request.url.startsWith("https://");
-
   const response = NextResponse.json({ business: data }, { status: 201 });
   response.cookies.set(ACTIVE_BUSINESS_COOKIE, data.id, {
     httpOnly: true,
     sameSite: "lax",
-    secure: isHttps,
+    secure: isHttpsRequest(request),
     path: "/",
     maxAge: 60 * 60 * 24 * 30,
   });
@@ -64,8 +62,23 @@ export async function PATCH(request: Request) {
 
   const body = await request.json().catch(() => null);
   const businessId = body?.id;
-  if (typeof businessId !== "string") {
-    return NextResponse.json({ error: "ID bisnis wajib diisi" }, { status: 400 });
+  if (!isUuid(businessId)) {
+    return NextResponse.json({ error: "ID bisnis tidak valid" }, { status: 400 });
+  }
+
+  // Explicit server-side RBAC check before updating (defense-in-depth alongside RLS)
+  const { data: membership } = await supabase
+    .from("business_members")
+    .select("role")
+    .eq("business_id", businessId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!membership || !["owner", "admin"].includes(membership.role as string)) {
+    return NextResponse.json(
+      { error: "Hanya Pemilik atau Admin yang dapat mengubah profil bisnis." },
+      { status: 403 }
+    );
   }
 
   const parsed = businessSchema.safeParse(body);
@@ -91,6 +104,15 @@ export async function PATCH(request: Request) {
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 403 });
   }
+
+  await recordAuditLog(supabase, {
+    businessId,
+    actorId: user.id,
+    action: "business.update",
+    entityType: "businesses",
+    entityId: businessId,
+    metadata: { name: data.name, category: data.category },
+  });
 
   return NextResponse.json({ business: data });
 }

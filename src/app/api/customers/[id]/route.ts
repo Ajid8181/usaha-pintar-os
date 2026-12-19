@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireApiBusinessContext } from "@/lib/api-auth";
+import { recordAuditLog } from "@/lib/audit";
+import { isUuid } from "@/lib/security";
 import { customerSchema } from "@/lib/validators";
 
 export async function PATCH(
@@ -10,6 +12,10 @@ export async function PATCH(
   if ("error" in ctx) return ctx.error;
 
   const { id } = await params;
+  if (!isUuid(id)) {
+    return NextResponse.json({ error: "ID pelanggan tidak valid" }, { status: 400 });
+  }
+
   const body = await request.json().catch(() => null);
   const parsed = customerSchema.partial().safeParse(body);
   if (!parsed.success) {
@@ -45,6 +51,9 @@ export async function DELETE(
   if ("error" in ctx) return ctx.error;
 
   const { id } = await params;
+  if (!isUuid(id)) {
+    return NextResponse.json({ error: "ID pelanggan tidak valid" }, { status: 400 });
+  }
 
   const { error } = await ctx.supabase
     .from("customers")
@@ -55,6 +64,14 @@ export async function DELETE(
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
+
+  await recordAuditLog(ctx.supabase, {
+    businessId: ctx.businessId,
+    actorId: ctx.user.id,
+    action: "customer.delete",
+    entityType: "customers",
+    entityId: id,
+  });
 
   return NextResponse.json({ ok: true });
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireApiBusinessContext } from "@/lib/api-auth";
+import { recordAuditLog } from "@/lib/audit";
 import { inviteMemberSchema } from "@/lib/validators";
 
 export async function GET() {
@@ -41,6 +42,15 @@ export async function POST(request: Request) {
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
+
+  await recordAuditLog(ctx.supabase, {
+    businessId: ctx.businessId,
+    actorId: ctx.user.id,
+    action: "member.invite",
+    entityType: "business_members",
+    entityId: data?.id ?? null,
+    metadata: { email: parsed.data.email, role: parsed.data.role },
+  });
 
   return NextResponse.json({ member: data }, { status: 201 });
 }
