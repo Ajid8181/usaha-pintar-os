@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Building2, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -11,7 +10,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export default function RegisterPage() {
-  const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -44,8 +42,7 @@ export default function RegisterPage() {
       }
 
       if (data.session) {
-        router.push("/onboarding");
-        router.refresh();
+        window.location.href = "/onboarding";
       } else {
         setSuccessMsg(
           "Pendaftaran berhasil! Silakan cek kotak masuk email Anda untuk verifikasi sebelum masuk."

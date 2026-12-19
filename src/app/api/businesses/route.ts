@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { businessSchema } from "@/lib/validators";
@@ -37,15 +36,20 @@ export async function POST(request: Request) {
     );
   }
 
-  const cookieStore = await cookies();
-  cookieStore.set(ACTIVE_BUSINESS_COOKIE, data.id, {
+  const isHttps =
+    request.headers.get("x-forwarded-proto") === "https" ||
+    request.url.startsWith("https://");
+
+  const response = NextResponse.json({ business: data }, { status: 201 });
+  response.cookies.set(ACTIVE_BUSINESS_COOKIE, data.id, {
     httpOnly: true,
     sameSite: "lax",
+    secure: isHttps,
     path: "/",
     maxAge: 60 * 60 * 24 * 30,
   });
 
-  return NextResponse.json({ business: data }, { status: 201 });
+  return response;
 }
 
 export async function PATCH(request: Request) {
