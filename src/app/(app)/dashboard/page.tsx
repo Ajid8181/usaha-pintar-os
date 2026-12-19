@@ -38,19 +38,19 @@ export default async function DashboardPage() {
   ] = await Promise.all([
     supabase
       .from("sales")
-      .select("*, customers(id, name, phone)")
+      .select("id, invoice_number, sold_at, payment_method, status, subtotal, discount, total, total_cost, profit, customers(id, name, phone)")
       .eq("business_id", business.id)
       .gte("sold_at", sinceIso)
       .order("sold_at", { ascending: false }),
     supabase
       .from("expenses")
-      .select("*")
+      .select("id, category, amount, expense_date")
       .eq("business_id", business.id)
       .gte("expense_date", sinceDate)
       .order("expense_date", { ascending: false }),
     supabase
       .from("products")
-      .select("*")
+      .select("id, name, stock, min_stock, unit")
       .eq("business_id", business.id)
       .eq("is_active", true)
       .order("stock", { ascending: true }),
@@ -60,9 +60,9 @@ export default async function DashboardPage() {
       .eq("business_id", business.id),
   ]);
 
-  const sales = (salesData ?? []) as Sale[];
-  const expenses = (expensesData ?? []) as Expense[];
-  const products = (productsData ?? []) as Product[];
+  const sales = (salesData ?? []) as unknown as Sale[];
+  const expenses = (expensesData ?? []) as unknown as Expense[];
+  const products = (productsData ?? []) as unknown as Product[];
 
   const metrics = calculateProfitMetrics(sales, expenses);
   const cashflow = buildDailyCashflowSeries(sales, expenses, 14);

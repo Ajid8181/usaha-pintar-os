@@ -157,6 +157,7 @@ export function AppShell({
             <Link
               key={item.href}
               href={item.href}
+              prefetch={true}
               onClick={() => {
                 setMobileOpen(false);
                 if (!isCurrent) {
@@ -205,6 +206,13 @@ export function AppShell({
 
   return (
     <div className="min-h-screen flex bg-slate-50 text-slate-900">
+      {/* Top Navigation Progress Bar */}
+      {(pendingHref || switching) && (
+        <div className="fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-emerald-100">
+          <div className="h-full w-full bg-emerald-600 animate-nav-progress" />
+        </div>
+      )}
+
       {/* Desktop Sidebar */}
       <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white lg:block">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
@@ -252,7 +260,9 @@ export function AppShell({
         </header>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
-          <div className="mx-auto max-w-7xl">{children}</div>
+          <div key={pathname} className="mx-auto max-w-7xl animate-page-in">
+            {children}
+          </div>
         </main>
       </div>
     </div>
