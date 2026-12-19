@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BarChart3,
   Boxes,
-  Building2,
   FileSpreadsheet,
   LayoutDashboard,
   Loader2,
@@ -95,11 +95,15 @@ export function AppShell({
     <div className="flex h-full flex-col">
       {/* Brand */}
       <div className="flex h-16 items-center justify-between border-b border-slate-200 px-4">
-        <Link href="/dashboard" className="flex items-center gap-2.5 font-bold text-slate-900">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white">
-            <Building2 className="h-4 w-4" />
-          </span>
-          <span className="text-base tracking-tight">Usaha Pintar OS</span>
+        <Link href="/dashboard" className="flex items-center">
+          <Image
+            src="/logo.png"
+            alt="Usaha Pintar OS"
+            width={640}
+            height={146}
+            className="h-7 w-auto object-contain"
+            priority
+          />
         </Link>
         <button
           type="button"

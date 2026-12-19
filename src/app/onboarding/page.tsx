@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Building2, Loader2 } from "lucide-react";
+import Image from "next/image";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -64,9 +65,14 @@ export default function OnboardingPage() {
     <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-12">
       <div className="w-full max-w-lg space-y-6">
         <div className="flex flex-col items-center text-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-sm">
-            <Building2 className="h-6 w-6" />
-          </span>
+          <Image
+            src="/logo-icon.png"
+            alt="Usaha Pintar OS"
+            width={512}
+            height={512}
+            className="h-14 w-14 rounded-2xl shadow-sm"
+            priority
+          />
           <h1 className="mt-4 text-2xl font-bold text-slate-900">Buat Bisnis Pertama Anda</h1>
           <p className="mt-1 text-sm text-slate-500">
             Anda dapat menambahkan lebih banyak cabang atau unit bisnis kapan saja.

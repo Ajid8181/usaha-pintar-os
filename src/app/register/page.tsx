@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Building2, Loader2 } from "lucide-react";
+import Image from "next/image";
+import { Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -59,11 +60,15 @@ export default function RegisterPage() {
     <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-12">
       <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center">
-          <Link href="/" className="flex items-center gap-2.5 font-bold text-slate-900">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
-              <Building2 className="h-5 w-5" />
-            </span>
-            <span className="text-xl tracking-tight">Usaha Pintar OS</span>
+          <Link href="/" className="flex items-center">
+            <Image
+              src="/logo.png"
+              alt="Usaha Pintar OS"
+              width={640}
+              height={146}
+              className="h-10 w-auto object-contain"
+              priority
+            />
           </Link>
           <p className="mt-2 text-sm text-slate-500">
             Buat akun untuk mulai mengelola bisnis UMKM Anda

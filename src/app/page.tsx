@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import {
   ArrowRight,
   BarChart3,
@@ -50,11 +51,15 @@ export default function LandingPage() {
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5 font-bold text-slate-900">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
-              <Building2 className="h-5 w-5" />
-            </span>
-            <span className="text-lg tracking-tight">Usaha Pintar OS</span>
+          <Link href="/" className="flex items-center">
+            <Image
+              src="/logo.png"
+              alt="Usaha Pintar OS"
+              width={640}
+              height={146}
+              className="h-8 w-auto object-contain"
+              priority
+            />
           </Link>
 
           <div className="flex items-center gap-3">
