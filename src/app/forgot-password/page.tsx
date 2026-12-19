@@ -58,6 +58,7 @@ export default function ForgotPasswordPage() {
               alt="Usaha Pintar OS"
               width={640}
               height={146}
+              sizes="180px"
               className="h-10 w-auto object-contain"
               priority
             />
@@ -77,12 +78,18 @@ export default function ForgotPasswordPage() {
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               {error && (
-                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
+                <div
+                  role="alert"
+                  className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
+                >
                   {error}
                 </div>
               )}
               {successMsg && (
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-700">
+                <div
+                  role="status"
+                  className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800"
+                >
                   {successMsg}
                 </div>
               )}

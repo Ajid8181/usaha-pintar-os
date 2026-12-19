@@ -51,8 +51,8 @@ export default function ResetPasswordPage() {
     setError(null);
     setSuccessMsg(null);
 
-    if (password.length < 6) {
-      setError("Kata sandi minimal 6 karakter.");
+    if (password.length < 8) {
+      setError("Kata sandi minimal 8 karakter agar akun lebih aman.");
       return;
     }
 
@@ -75,7 +75,7 @@ export default function ResetPasswordPage() {
 
       setSuccessMsg("Kata sandi berhasil diperbarui. Mengalihkan ke dashboard...");
       setTimeout(() => {
-        window.location.href = "/dashboard";
+        window.location.assign("/dashboard");
       }, 1000);
     } catch (err) {
       setError(
@@ -96,6 +96,7 @@ export default function ResetPasswordPage() {
               alt="Usaha Pintar OS"
               width={640}
               height={146}
+              sizes="180px"
               className="h-10 w-auto object-contain"
               priority
             />
@@ -149,9 +150,9 @@ export default function ResetPasswordPage() {
                     id="password"
                     type="password"
                     required
-                    minLength={6}
+                    minLength={8}
                     autoComplete="new-password"
-                    placeholder="Minimal 6 karakter"
+                    placeholder="Minimal 8 karakter"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                   />
@@ -163,7 +164,7 @@ export default function ResetPasswordPage() {
                     id="confirmPassword"
                     type="password"
                     required
-                    minLength={6}
+                    minLength={8}
                     autoComplete="new-password"
                     placeholder="Ulangi kata sandi baru"
                     value={confirmPassword}
