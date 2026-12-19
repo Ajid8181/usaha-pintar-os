@@ -90,7 +90,15 @@ export default function LoginPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="password">Kata Sandi</Label>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="password">Kata Sandi</Label>
+                  <Link
+                    href="/forgot-password"
+                    className="text-xs font-medium text-emerald-600 hover:underline"
+                  >
+                    Lupa kata sandi?
+                  </Link>
+                </div>
                 <Input
                   id="password"
                   type="password"
