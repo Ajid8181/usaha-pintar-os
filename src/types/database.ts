@@ -16,6 +16,13 @@ export interface Profile {
   updated_at: string;
 }
 
+import type {
+  LoyaltySettings,
+  OperatingHours,
+  PaymentSettings,
+  ReceiptSettings,
+} from "@/lib/settings-types";
+
 export interface Business {
   id: string;
   name: string;
@@ -23,6 +30,16 @@ export interface Business {
   address: string;
   phone: string;
   currency: string;
+  logo_url?: string | null;
+  timezone?: string;
+  operating_hours?: OperatingHours | null;
+  receipt_settings?: Partial<ReceiptSettings> | null;
+  tax_enabled?: boolean;
+  tax_label?: string;
+  tax_percent?: number;
+  low_stock_threshold?: number;
+  payment_settings?: Partial<PaymentSettings> | null;
+  loyalty_settings?: Partial<LoyaltySettings> | null;
   created_by: string;
   created_at: string;
   updated_at: string;

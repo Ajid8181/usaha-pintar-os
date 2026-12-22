@@ -127,16 +127,30 @@ export function AppShell({
     <div className="flex h-full flex-col">
       {/* Brand */}
       <div className="flex h-16 items-center justify-between border-b border-slate-200 px-4">
-        <Link href="/dashboard" className="flex items-center">
-          <Image
-            src="/logo.png"
-            alt="Usaha Pintar OS"
-            width={640}
-            height={146}
-            sizes="150px"
-            className="h-7 w-auto object-contain"
-            priority
-          />
+        <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
+          {activeBusiness.logo_url ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={activeBusiness.logo_url}
+                alt={`Logo ${activeBusiness.name}`}
+                className="h-8 w-8 shrink-0 rounded-lg border border-slate-200 object-contain bg-white"
+              />
+              <span className="truncate text-sm font-bold text-slate-900">
+                {activeBusiness.name}
+              </span>
+            </>
+          ) : (
+            <Image
+              src="/logo.png"
+              alt="Usaha Pintar OS"
+              width={640}
+              height={146}
+              sizes="150px"
+              className="h-7 w-auto object-contain"
+              priority
+            />
+          )}
         </Link>
         <button
           type="button"

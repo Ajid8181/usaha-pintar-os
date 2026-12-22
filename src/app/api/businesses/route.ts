@@ -90,17 +90,55 @@ export async function PATCH(request: Request) {
     );
   }
 
-  const { data, error } = await supabase
+  const updatePayload: Record<string, unknown> = {
+    name: parsed.data.name,
+    category: parsed.data.category,
+    address: parsed.data.address,
+    phone: parsed.data.phone,
+  };
+  if (parsed.data.logo_url !== undefined) updatePayload.logo_url = parsed.data.logo_url;
+  if (parsed.data.timezone !== undefined) updatePayload.timezone = parsed.data.timezone;
+  if (parsed.data.operating_hours !== undefined)
+    updatePayload.operating_hours = parsed.data.operating_hours;
+  if (parsed.data.receipt_settings !== undefined)
+    updatePayload.receipt_settings = parsed.data.receipt_settings;
+  if (parsed.data.tax_enabled !== undefined) updatePayload.tax_enabled = parsed.data.tax_enabled;
+  if (parsed.data.tax_label !== undefined) updatePayload.tax_label = parsed.data.tax_label;
+  if (parsed.data.tax_percent !== undefined) updatePayload.tax_percent = parsed.data.tax_percent;
+  if (parsed.data.low_stock_threshold !== undefined)
+    updatePayload.low_stock_threshold = parsed.data.low_stock_threshold;
+  if (parsed.data.payment_settings !== undefined)
+    updatePayload.payment_settings = parsed.data.payment_settings;
+  if (parsed.data.loyalty_settings !== undefined)
+    updatePayload.loyalty_settings = parsed.data.loyalty_settings;
+
+  let { data, error } = await supabase
     .from("businesses")
-    .update({
+    .update(updatePayload)
+    .eq("id", businessId)
+    .select()
+    .maybeSingle();
+
+  // Graceful fallback if Session 2 SQL migration has not yet been applied
+  if (
+    error &&
+    /column .* does not exist/i.test(error.message ?? "")
+  ) {
+    const legacyUpdate = {
       name: parsed.data.name,
       category: parsed.data.category,
       address: parsed.data.address,
       phone: parsed.data.phone,
-    })
-    .eq("id", businessId)
-    .select()
-    .maybeSingle();
+    };
+    const retry = await supabase
+      .from("businesses")
+      .update(legacyUpdate)
+      .eq("id", businessId)
+      .select()
+      .maybeSingle();
+    data = retry.data;
+    error = retry.error;
+  }
 
   if (error || !data) {
     return NextResponse.json(

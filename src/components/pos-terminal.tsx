@@ -16,6 +16,12 @@ import {
   ShoppingCart,
   Trash2,
 } from "lucide-react";
+import {
+  DEFAULT_PAYMENT_SETTINGS,
+  DEFAULT_RECEIPT_SETTINGS,
+  type PaymentSettings,
+  type ReceiptSettings,
+} from "@/lib/settings-types";
 import { formatDateTimeID, formatIDR } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,6 +35,14 @@ interface PosTerminalProps {
   businessName: string;
   businessPhone?: string;
   businessAddress?: string;
+  businessLogoUrl?: string | null;
+  businessTimezone?: string;
+  cashierName?: string;
+  receiptSettings?: ReceiptSettings;
+  paymentSettings?: PaymentSettings;
+  taxEnabled?: boolean;
+  taxLabel?: string;
+  taxPercent?: number;
   products: Product[];
   customers: Customer[];
 }
@@ -41,7 +55,9 @@ interface CartItem {
 interface ReceiptSnapshot {
   sale: Sale;
   items: Array<{ name: string; qty: number; price: number; subtotal: number }>;
+  customerName: string;
   customerPhone: string;
+  taxAmount: number;
 }
 
 const PAYMENT_LABELS: Record<PaymentMethod, string> = {
@@ -63,6 +79,14 @@ export function PosTerminal({
   businessName,
   businessPhone = "",
   businessAddress = "",
+  businessLogoUrl = null,
+  businessTimezone = "Asia/Jakarta",
+  cashierName = "",
+  receiptSettings = DEFAULT_RECEIPT_SETTINGS,
+  paymentSettings = DEFAULT_PAYMENT_SETTINGS,
+  taxEnabled = false,
+  taxLabel = "Pajak",
+  taxPercent = 0,
   products: initialProducts,
   customers,
 }: PosTerminalProps) {
@@ -127,7 +151,10 @@ export function PosTerminal({
     0
   );
   const discountNum = Math.max(0, Number(discount) || 0);
-  const total = Math.max(0, subtotal - discountNum);
+  const afterDiscount = Math.max(0, subtotal - discountNum);
+  const taxEstimate =
+    taxEnabled && taxPercent > 0 ? Math.round((afterDiscount * taxPercent) / 100) : 0;
+  const total = afterDiscount;
 
   async function handleCheckout(e: React.FormEvent) {
     e.preventDefault();
@@ -177,7 +204,9 @@ export function PosTerminal({
       setReceipt({
         sale: data.sale,
         items: snapshotItems,
+        customerName: selectedCustomer?.name ?? "Pelanggan Umum",
         customerPhone: selectedCustomer?.phone ?? "",
+        taxAmount: taxEstimate,
       });
       setCart([]);
       setDiscount("0");
@@ -269,16 +298,30 @@ export function PosTerminal({
             </div>
           </div>
 
-          {/* Printable Thermal Receipt (58mm / 80mm compatible) */}
-          <div className="hidden print:block print:mx-auto print:w-[58mm] print:p-2 print:font-mono print:text-[11px] print:text-black">
-            <div className="text-center border-b border-dashed border-black pb-2 mb-2">
+          {/* Printable Thermal Receipt (58mm / 80mm driven by Pengaturan Operasional) */}
+          <div
+            className={`hidden print:block print:mx-auto ${
+              receiptSettings.width === "80mm" ? "print:w-[80mm]" : "print:w-[58mm]"
+            } print:p-2 print:font-mono print:text-[11px] print:text-black`}
+          >
+            <div className="text-center border-b border-dashed border-black pb-2 mb-2 space-y-1">
+              {receiptSettings.show_logo && businessLogoUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={businessLogoUrl}
+                  alt={businessName}
+                  className="mx-auto h-10 w-10 object-contain"
+                />
+              )}
               <p className="font-bold text-sm uppercase">{businessName}</p>
               {businessAddress && <p>{businessAddress}</p>}
               {businessPhone && <p>WA: {businessPhone}</p>}
             </div>
             <div className="mb-2 space-y-0.5">
               <p>No: {receipt.sale.invoice_number}</p>
-              <p>{formatDateTimeID(receipt.sale.sold_at)}</p>
+              <p>{formatDateTimeID(receipt.sale.sold_at, businessTimezone)}</p>
+              {receiptSettings.show_cashier && cashierName && <p>Kasir: {cashierName}</p>}
+              {receiptSettings.show_customer && <p>Pelanggan: {receipt.customerName}</p>}
               <p>Bayar: {PAYMENT_LABELS[receipt.sale.payment_method] ?? receipt.sale.payment_method}</p>
             </div>
             <div className="border-y border-dashed border-black py-2 space-y-1">
@@ -305,13 +348,28 @@ export function PosTerminal({
                   <span>-{formatIDR(receipt.sale.discount)}</span>
                 </div>
               )}
+              {receipt.taxAmount > 0 && (
+                <div className="flex justify-between">
+                  <span>
+                    {taxLabel} ({taxPercent}%)
+                  </span>
+                  <span>{formatIDR(receipt.taxAmount)}</span>
+                </div>
+              )}
               <div className="flex justify-between font-bold text-xs pt-1">
                 <span>TOTAL</span>
-                <span>{formatIDR(receipt.sale.total)}</span>
+                <span>{formatIDR(Number(receipt.sale.total) + receipt.taxAmount)}</span>
               </div>
             </div>
-            <p className="mt-4 text-center border-t border-dashed border-black pt-2">
-              Terima kasih telah berbelanja!
+            {(paymentSettings.bank_name || paymentSettings.account_number) && (
+              <div className="mt-2 border-t border-dashed border-black pt-2 text-center text-[10px]">
+                {paymentSettings.bank_name && <p>{paymentSettings.bank_name}</p>}
+                {paymentSettings.account_number && <p>{paymentSettings.account_number}</p>}
+                {paymentSettings.account_name && <p>a.n. {paymentSettings.account_name}</p>}
+              </div>
+            )}
+            <p className="mt-3 text-center border-t border-dashed border-black pt-2">
+              {receiptSettings.footer_text || "Terima kasih telah berbelanja!"}
             </p>
           </div>
         </>

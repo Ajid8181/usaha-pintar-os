@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getActiveBusinessContext } from "@/lib/business-context";
 import { canCreateSale } from "@/lib/rbac";
+import { mergePaymentSettings, mergeReceiptSettings } from "@/lib/settings-types";
 import { createClient } from "@/lib/supabase/server";
 import { PosTerminal } from "@/components/pos-terminal";
 import type { Customer, Product } from "@/types/database";
@@ -12,27 +13,35 @@ export default async function PosPage() {
   }
 
   const supabase = await createClient();
-  const businessId = ctx.activeBusiness!.id;
+  const business = ctx.activeBusiness!;
 
   const [{ data: products }, { data: customers }] = await Promise.all([
     supabase
       .from("products")
       .select("*")
-      .eq("business_id", businessId)
+      .eq("business_id", business.id)
       .eq("is_active", true)
       .order("name", { ascending: true }),
     supabase
       .from("customers")
       .select("*")
-      .eq("business_id", businessId)
+      .eq("business_id", business.id)
       .order("name", { ascending: true }),
   ]);
 
   return (
     <PosTerminal
-      businessName={ctx.activeBusiness!.name}
-      businessPhone={ctx.activeBusiness!.phone}
-      businessAddress={ctx.activeBusiness!.address}
+      businessName={business.name}
+      businessPhone={business.phone}
+      businessAddress={business.address}
+      businessLogoUrl={business.logo_url ?? null}
+      businessTimezone={business.timezone || "Asia/Jakarta"}
+      cashierName={ctx.profile?.full_name || ctx.user.email}
+      receiptSettings={mergeReceiptSettings(business.receipt_settings)}
+      paymentSettings={mergePaymentSettings(business.payment_settings)}
+      taxEnabled={Boolean(business.tax_enabled)}
+      taxLabel={business.tax_label || "Pajak"}
+      taxPercent={Number(business.tax_percent ?? 0)}
       products={(products ?? []) as Product[]}
       customers={(customers ?? []) as Customer[]}
     />

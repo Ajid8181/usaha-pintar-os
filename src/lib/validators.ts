@@ -1,10 +1,71 @@
 import { z } from "zod";
+import { isValidIndonesianPhone, normalizeIndonesianPhone } from "@/lib/phone";
+
+const optionalPhoneSchema = z
+  .string()
+  .trim()
+  .max(30)
+  .optional()
+  .default("")
+  .refine((v) => isValidIndonesianPhone(v), {
+    message: "Format nomor HP Indonesia tidak valid (contoh: 081234567890)",
+  })
+  .transform((v) => normalizeIndonesianPhone(v));
+
+const dayHoursSchema = z.object({
+  open: z.string().regex(/^\d{2}:\d{2}$/),
+  close: z.string().regex(/^\d{2}:\d{2}$/),
+  closed: z.boolean(),
+});
+
+export const operatingHoursSchema = z.object({
+  mon: dayHoursSchema.optional(),
+  tue: dayHoursSchema.optional(),
+  wed: dayHoursSchema.optional(),
+  thu: dayHoursSchema.optional(),
+  fri: dayHoursSchema.optional(),
+  sat: dayHoursSchema.optional(),
+  sun: dayHoursSchema.optional(),
+});
+
+export const receiptSettingsSchema = z.object({
+  width: z.enum(["58mm", "80mm"]).default("58mm"),
+  show_logo: z.boolean().default(true),
+  footer_text: z.string().trim().max(200).default("Terima kasih sudah belanja!"),
+  show_cashier: z.boolean().default(true),
+  show_customer: z.boolean().default(true),
+});
+
+export const paymentSettingsSchema = z.object({
+  enabled_methods: z
+    .array(z.enum(["cash", "qris", "transfer", "debit", "ewallet"]))
+    .min(1, "Aktifkan minimal 1 metode pembayaran"),
+  bank_name: z.string().trim().max(60).optional().default(""),
+  account_number: z.string().trim().max(60).optional().default(""),
+  account_name: z.string().trim().max(100).optional().default(""),
+});
+
+export const loyaltySettingsSchema = z.object({
+  enabled: z.boolean().default(false),
+  amount_per_point: z.coerce.number().int().min(100, "Minimal Rp100 per poin").default(10000),
+  point_value: z.coerce.number().int().min(0, "Nilai poin tidak boleh negatif").default(100),
+});
 
 export const businessSchema = z.object({
   name: z.string().trim().min(2, "Nama bisnis minimal 2 karakter").max(100),
   category: z.string().trim().min(2, "Kategori minimal 2 karakter").max(60),
   address: z.string().trim().max(250).optional().default(""),
-  phone: z.string().trim().max(30).optional().default(""),
+  phone: optionalPhoneSchema,
+  logo_url: z.string().trim().url().nullable().optional(),
+  timezone: z.enum(["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"]).optional(),
+  operating_hours: operatingHoursSchema.optional(),
+  receipt_settings: receiptSettingsSchema.optional(),
+  tax_enabled: z.boolean().optional(),
+  tax_label: z.string().trim().min(1).max(30).optional(),
+  tax_percent: z.coerce.number().min(0).max(100).optional(),
+  low_stock_threshold: z.coerce.number().int().min(0).max(100000).optional(),
+  payment_settings: paymentSettingsSchema.optional(),
+  loyalty_settings: loyaltySettingsSchema.optional(),
 });
 
 export const inviteMemberSchema = z.object({
@@ -70,5 +131,6 @@ export const expenseSchema = z.object({
 
 export const profileSchema = z.object({
   full_name: z.string().trim().min(2, "Nama lengkap minimal 2 karakter").max(100),
-  phone: z.string().trim().max(30).optional().default(""),
+  phone: optionalPhoneSchema,
+  avatar_url: z.string().trim().url().nullable().optional(),
 });

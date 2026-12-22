@@ -28,17 +28,19 @@ export async function PATCH(request: Request) {
 
   // Idempotent upsert: works safely whether the profile row exists or not,
   // and handles double-click saves without PGRST116 or duplicate rows.
+  const upsertPayload: Record<string, unknown> = {
+    id: user.id,
+    email: user.email ?? "",
+    full_name: parsed.data.full_name,
+    phone: parsed.data.phone,
+  };
+  if (parsed.data.avatar_url !== undefined) {
+    upsertPayload.avatar_url = parsed.data.avatar_url;
+  }
+
   const { data, error } = await supabase
     .from("profiles")
-    .upsert(
-      {
-        id: user.id,
-        email: user.email ?? "",
-        full_name: parsed.data.full_name,
-        phone: parsed.data.phone,
-      },
-      { onConflict: "id" }
-    )
+    .upsert(upsertPayload, { onConflict: "id" })
     .select("id, full_name, email, phone, avatar_url, created_at, updated_at")
     .maybeSingle();
 

@@ -22,18 +22,18 @@ export function formatNumberID(value: number): string {
   return new Intl.NumberFormat("id-ID").format(safe);
 }
 
-export function formatDateID(date: string | Date): string {
+export function formatDateID(date: string | Date, timeZone: string = APP_TIMEZONE): string {
   const d = typeof date === "string" ? new Date(date) : date;
   if (Number.isNaN(d.getTime())) return "-";
   return new Intl.DateTimeFormat("id-ID", {
     day: "2-digit",
     month: "short",
     year: "numeric",
-    timeZone: APP_TIMEZONE,
+    timeZone,
   }).format(d);
 }
 
-export function formatDateTimeID(date: string | Date): string {
+export function formatDateTimeID(date: string | Date, timeZone: string = APP_TIMEZONE): string {
   const d = typeof date === "string" ? new Date(date) : date;
   if (Number.isNaN(d.getTime())) return "-";
   const formatted = new Intl.DateTimeFormat("id-ID", {
@@ -43,16 +43,21 @@ export function formatDateTimeID(date: string | Date): string {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
-    timeZone: APP_TIMEZONE,
+    timeZone,
   }).format(d);
-  return `${formatted.replace(".", ":")} WIB`;
+  const tzLabel =
+    timeZone === "Asia/Makassar" ? "WITA" : timeZone === "Asia/Jayapura" ? "WIT" : "WIB";
+  return `${formatted.replace(".", ":")} ${tzLabel}`;
 }
 
-export function toISODateString(date: Date = new Date()): string {
+export function toISODateString(
+  date: Date = new Date(),
+  timeZone: string = APP_TIMEZONE
+): string {
   return new Intl.DateTimeFormat("en-CA", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-    timeZone: APP_TIMEZONE,
+    timeZone,
   }).format(date);
 }
