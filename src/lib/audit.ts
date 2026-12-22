@@ -5,15 +5,20 @@ export interface AuditLogInput {
   actorId: string;
   action:
     | "business.update"
+    | "business.delete"
+    | "business.ownership_transfer"
     | "product.price_change"
     | "product.delete"
     | "sale.void"
     | "expense.delete"
     | "customer.delete"
     | "member.invite"
+    | "member.invite_revoke"
+    | "member.invite_accept"
     | "member.role_change"
     | "member.remove"
-    | "data.export";
+    | "data.export"
+    | "data.restore";
   entityType: string;
   entityId?: string | null;
   metadata?: Record<string, unknown>;

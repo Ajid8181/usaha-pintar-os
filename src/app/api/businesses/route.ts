@@ -158,3 +158,65 @@ export async function PATCH(request: Request) {
 
   return NextResponse.json({ business: data });
 }
+
+export async function DELETE(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const body = await request.json().catch(() => null);
+  const businessId = body?.id;
+  const confirmName = typeof body?.confirmName === "string" ? body.confirmName.trim() : "";
+
+  if (!isUuid(businessId)) {
+    return NextResponse.json({ error: "ID usaha tidak valid." }, { status: 400 });
+  }
+
+  const { data: membership } = await supabase
+    .from("business_members")
+    .select("role")
+    .eq("business_id", businessId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!membership || membership.role !== "owner") {
+    return NextResponse.json(
+      { error: "Hanya Pemilik yang dapat menghapus usaha." },
+      { status: 403 }
+    );
+  }
+
+  const { data: business } = await supabase
+    .from("businesses")
+    .select("id, name")
+    .eq("id", businessId)
+    .maybeSingle();
+
+  if (!business) {
+    return NextResponse.json({ error: "Usaha tidak ditemukan." }, { status: 404 });
+  }
+
+  if (confirmName.toLowerCase() !== business.name.trim().toLowerCase()) {
+    return NextResponse.json(
+      { error: "Konfirmasi nama usaha tidak sesuai." },
+      { status: 400 }
+    );
+  }
+
+  const { error } = await supabase.from("businesses").delete().eq("id", businessId);
+  if (error) {
+    return NextResponse.json(
+      { error: toUserErrorMessage(error, "Gagal menghapus usaha.") },
+      { status: 400 }
+    );
+  }
+
+  const response = NextResponse.json({ ok: true });
+  response.cookies.delete(ACTIVE_BUSINESS_COOKIE);
+  return response;
+}

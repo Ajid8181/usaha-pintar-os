@@ -1,10 +1,128 @@
 import { NextResponse } from "next/server";
 import { requireApiBusinessContext } from "@/lib/api-auth";
 import { recordAuditLog } from "@/lib/audit";
+import { buildCsvContent } from "@/lib/csv";
 
-export async function GET() {
+export async function GET(request: Request) {
   const ctx = await requireApiBusinessContext(["owner", "admin"]);
   if ("error" in ctx) return ctx.error;
+
+  const { searchParams } = new URL(request.url);
+  const format = searchParams.get("format") ?? "json";
+  const entity = searchParams.get("entity") ?? "all";
+
+  if (format === "csv") {
+    if (entity === "products") {
+      const { data } = await ctx.supabase
+        .from("products")
+        .select("name, sku, category, unit, cost_price, sell_price, stock, min_stock, is_active")
+        .eq("business_id", ctx.businessId)
+        .order("name", { ascending: true });
+      const rows = [
+        ["name", "sku", "category", "unit", "cost_price", "sell_price", "stock", "min_stock", "is_active"],
+        ...(data ?? []).map((p) => [
+          p.name,
+          p.sku,
+          p.category,
+          p.unit,
+          p.cost_price,
+          p.sell_price,
+          p.stock,
+          p.min_stock,
+          p.is_active,
+        ]),
+      ];
+      return new NextResponse(buildCsvContent(rows), {
+        status: 200,
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": `attachment; filename="produk-${ctx.businessId.slice(0, 8)}.csv"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+
+    if (entity === "sales") {
+      const { data } = await ctx.supabase
+        .from("sales")
+        .select("invoice_number, payment_method, status, subtotal, discount, total, total_cost, profit, sold_at, notes")
+        .eq("business_id", ctx.businessId)
+        .order("sold_at", { ascending: false })
+        .limit(2000);
+      const rows = [
+        ["invoice_number", "payment_method", "status", "subtotal", "discount", "total", "total_cost", "profit", "sold_at", "notes"],
+        ...(data ?? []).map((s) => [
+          s.invoice_number,
+          s.payment_method,
+          s.status,
+          s.subtotal,
+          s.discount,
+          s.total,
+          s.total_cost,
+          s.profit,
+          s.sold_at,
+          s.notes,
+        ]),
+      ];
+      return new NextResponse(buildCsvContent(rows), {
+        status: 200,
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": `attachment; filename="penjualan-${ctx.businessId.slice(0, 8)}.csv"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+
+    if (entity === "expenses") {
+      const { data } = await ctx.supabase
+        .from("expenses")
+        .select("expense_date, category, description, amount, payment_method")
+        .eq("business_id", ctx.businessId)
+        .order("expense_date", { ascending: false })
+        .limit(2000);
+      const rows = [
+        ["expense_date", "category", "description", "amount", "payment_method"],
+        ...(data ?? []).map((e) => [
+          e.expense_date,
+          e.category,
+          e.description,
+          e.amount,
+          e.payment_method,
+        ]),
+      ];
+      return new NextResponse(buildCsvContent(rows), {
+        status: 200,
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": `attachment; filename="pengeluaran-${ctx.businessId.slice(0, 8)}.csv"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+
+    if (entity === "customers") {
+      const { data } = await ctx.supabase
+        .from("customers")
+        .select("name, phone, email, address, notes")
+        .eq("business_id", ctx.businessId)
+        .order("name", { ascending: true });
+      const rows = [
+        ["name", "phone", "email", "address", "notes"],
+        ...(data ?? []).map((c) => [c.name, c.phone, c.email, c.address, c.notes]),
+      ];
+      return new NextResponse(buildCsvContent(rows), {
+        status: 200,
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": `attachment; filename="pelanggan-${ctx.businessId.slice(0, 8)}.csv"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+
+    return NextResponse.json({ error: "Jenis data ekspor tidak dikenali." }, { status: 400 });
+  }
 
   const [
     { data: profile },

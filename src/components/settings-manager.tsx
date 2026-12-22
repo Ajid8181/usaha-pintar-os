@@ -5,16 +5,17 @@ import { useRouter } from "next/navigation";
 import {
   Camera,
   CheckCircle2,
-  Download,
+  Copy,
   Loader2,
-  LogOut,
+  MessageCircle,
+  RefreshCw,
   Save,
-  Shield,
   Sliders,
   Trash2,
   UserPlus,
 } from "lucide-react";
 import { ReceiptPreview } from "@/components/receipt-preview";
+import { SettingsSecurityPanel } from "@/components/settings-security-panel";
 import { normalizeIndonesianPhone } from "@/lib/phone";
 import { ASSIGNABLE_ROLES, ROLE_DESCRIPTIONS, ROLE_LABELS } from "@/lib/rbac";
 import {
@@ -29,7 +30,7 @@ import {
   type ConfigurablePaymentKey,
   type DayKey,
 } from "@/lib/settings-types";
-import { createClient } from "@/lib/supabase/client";
+import { formatDateID } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -156,12 +157,32 @@ export function SettingsManager({
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [isProfileDirty]);
 
-  // Members state
+  // Members & Invitations state
   const [members, setMembers] = useState<BusinessMember[]>(initialMembers);
+  const [pendingInvites, setPendingInvites] = useState<
+    Array<{ id: string; email: string; role: BusinessRole; token: string; expires_at: string }>
+  >([]);
+  const [lastInviteUrl, setLastInviteUrl] = useState<string | null>(null);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<Exclude<BusinessRole, "owner">>("cashier");
   const [inviting, setInviting] = useState(false);
   const [memberMsg, setMemberMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!canManageMembers) return;
+    let active = true;
+    fetch("/api/invitations")
+      .then((r) => r.json())
+      .then((json) => {
+        if (active && Array.isArray(json.invitations)) {
+          setPendingInvites(json.invitations);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [canManageMembers]);
 
   async function handleUploadImage(kind: "avatar" | "logo", file: File) {
     if (kind === "avatar") setAvatarUploading(true);
@@ -339,24 +360,54 @@ export function SettingsManager({
     e.preventDefault();
     setInviting(true);
     setMemberMsg(null);
+    setLastInviteUrl(null);
     try {
-      const res = await fetch("/api/members", {
+      const res = await fetch("/api/invitations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: inviteEmail, role: inviteRole }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setMemberMsg({ type: "err", text: data.error ?? "Gagal mengundang anggota." });
+        setMemberMsg({ type: "err", text: data.error ?? "Gagal membuat undangan." });
+        showToast("err", data.error ?? "Gagal membuat undangan.");
         return;
       }
       setInviteEmail("");
-      setMemberMsg({ type: "ok", text: "Anggota tim berhasil ditambahkan." });
-      const refreshed = await fetch("/api/members").then((r) => r.json());
-      if (refreshed.members) setMembers(refreshed.members);
-      router.refresh();
+      setLastInviteUrl(data.inviteUrl ?? null);
+      if (data.invitation) {
+        setPendingInvites((prev) => [
+          data.invitation,
+          ...prev.filter((p) => p.email !== data.invitation.email),
+        ]);
+      }
+      setMemberMsg({
+        type: "ok",
+        text: "Tautan undangan dibuat (berlaku 7 hari). Salin atau kirim lewat WhatsApp.",
+      });
+      showToast("ok", "Tautan undangan berhasil dibuat!");
     } finally {
       setInviting(false);
+    }
+  }
+
+  async function handleResendInvite(id: string) {
+    const res = await fetch(`/api/invitations/${id}`, { method: "PATCH" });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.inviteUrl) {
+      setLastInviteUrl(data.inviteUrl);
+      setPendingInvites((prev) =>
+        prev.map((inv) => (inv.id === id ? data.invitation : inv))
+      );
+      showToast("ok", "Masa berlaku undangan diperpanjang 7 hari.");
+    }
+  }
+
+  async function handleRevokeInvite(id: string) {
+    const res = await fetch(`/api/invitations/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setPendingInvites((prev) => prev.filter((inv) => inv.id !== id));
+      showToast("ok", "Undangan dibatalkan.");
     }
   }
 
@@ -1137,19 +1188,55 @@ export function SettingsManager({
                 ) : (
                   <UserPlus className="h-4 w-4" />
                 )}
-                Undang Anggota
+                Buat Undangan
               </Button>
             </form>
           )}
 
+          {lastInviteUrl && (
+            <div className="flex flex-col gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-emerald-900">Tautan Undangan (7 hari)</p>
+                <p className="truncate font-mono text-[11px] text-emerald-800">{lastInviteUrl}</p>
+              </div>
+              <div className="flex shrink-0 gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(lastInviteUrl);
+                    showToast("ok", "Tautan undangan disalin.");
+                  }}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Salin
+                </Button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(
+                    `Anda diundang bergabung ke ${business.name} di Usaha Pintar OS. Buka tautan ini (berlaku 7 hari): ${lastInviteUrl}`
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-emerald-600 px-3 text-xs font-medium text-white hover:bg-emerald-700"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  WhatsApp
+                </a>
+              </div>
+            </div>
+          )}
+
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[680px] text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-xs text-slate-600">
-                  <th className="pb-3 font-medium">Anggota</th>
-                  <th className="pb-3 font-medium">Email</th>
-                  <th className="pb-3 font-medium">Role</th>
-                  {canManageMembers && <th className="pb-3 font-medium text-right">Aksi</th>}
+                  <th className="px-2 pb-3 font-medium">Anggota</th>
+                  <th className="px-2 pb-3 font-medium">Email</th>
+                  <th className="px-2 pb-3 font-medium">Status</th>
+                  <th className="px-2 pb-3 font-medium">Bergabung</th>
+                  <th className="px-2 pb-3 font-medium">Role</th>
+                  {canManageMembers && <th className="px-2 pb-3 font-medium text-right">Aksi</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1161,7 +1248,7 @@ export function SettingsManager({
                   const memberEmail = m.profiles?.email || (isSelf ? userEmail : "-");
                   return (
                     <tr key={m.id}>
-                      <td className="py-3 font-medium text-slate-900">
+                      <td className="px-2 py-3 font-medium text-slate-900">
                         <div className="flex flex-wrap items-center gap-2.5">
                           <span
                             aria-hidden="true"
@@ -1173,9 +1260,15 @@ export function SettingsManager({
                           {isSelf && <Badge variant="info">Anda</Badge>}
                         </div>
                       </td>
-                      <td className="py-3 text-slate-600">{memberEmail}</td>
-                      <td className="py-3">
-                        {canManageMembers && m.role !== "owner" ? (
+                      <td className="px-2 py-3 text-slate-600">{memberEmail}</td>
+                      <td className="px-2 py-3">
+                        <Badge variant="default">Aktif</Badge>
+                      </td>
+                      <td className="whitespace-nowrap px-2 py-3 text-xs text-slate-500">
+                        {formatDateID(m.created_at, bizTimezone)}
+                      </td>
+                      <td className="px-2 py-3">
+                        {canManageMembers && m.role !== "owner" && !isSelf ? (
                           <Select
                             className="h-8 w-36 text-xs"
                             value={m.role}
@@ -1194,7 +1287,7 @@ export function SettingsManager({
                         )}
                       </td>
                       {canManageMembers && (
-                        <td className="py-3 text-right">
+                        <td className="px-2 py-3 text-right">
                           {m.role !== "owner" && !isSelf && (
                             <button
                               type="button"
@@ -1211,6 +1304,45 @@ export function SettingsManager({
                     </tr>
                   );
                 })}
+                {pendingInvites.map((inv) => (
+                  <tr key={inv.id} className="bg-amber-50/40">
+                    <td className="px-2 py-3 text-slate-500 italic">Menunggu konfirmasi</td>
+                    <td className="px-2 py-3 text-slate-700">{inv.email}</td>
+                    <td className="px-2 py-3">
+                      <Badge variant="warning">Pending</Badge>
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-3 text-xs text-slate-500">
+                      s/d {formatDateID(inv.expires_at, bizTimezone)}
+                    </td>
+                    <td className="px-2 py-3">
+                      <Badge variant="secondary">{ROLE_LABELS[inv.role]}</Badge>
+                    </td>
+                    {canManageMembers && (
+                      <td className="px-2 py-3 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleResendInvite(inv.id)}
+                            className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                            title="Perpanjang & kirim ulang"
+                            aria-label="Kirim ulang undangan"
+                          >
+                            <RefreshCw className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRevokeInvite(inv.id)}
+                            className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                            title="Batalkan undangan"
+                            aria-label="Batalkan undangan"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -1227,60 +1359,16 @@ export function SettingsManager({
         </CardContent>
       </Card>
 
-      {/* Privacy, Data Export & Session Security */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Shield className="h-4 w-4 text-emerald-600" />
-            Privasi, Data & Keamanan Akun
-          </CardTitle>
-          <CardDescription>
-            Kelola salinan data usaha Anda dan sesi login sesuai UU Pelindungan Data Pribadi.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-sm font-semibold text-slate-900">Unduh Salinan Data Usaha</p>
-              <p className="text-xs text-slate-600">
-                Ekspor profil, produk, pelanggan, penjualan, dan pengeluaran dalam format JSON.
-              </p>
-            </div>
-            {canManageBusiness ? (
-              <a
-                href="/api/export"
-                className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-900 hover:bg-slate-100"
-              >
-                <Download className="h-4 w-4" />
-                Ekspor JSON
-              </a>
-            ) : (
-              <Badge variant="secondary">Khusus Pemilik / Admin</Badge>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-sm font-semibold text-slate-900">Keluar dari Semua Perangkat</p>
-              <p className="text-xs text-slate-600">
-                Gunakan jika HP Anda hilang atau pernah masuk di perangkat orang lain.
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={async () => {
-                const supabase = createClient();
-                await supabase.auth.signOut({ scope: "global" });
-                window.location.assign("/login");
-              }}
-            >
-              <LogOut className="h-4 w-4" />
-              Keluar Semua Sesi
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      {/* Security, Audit Logs, Privacy/Backup & Danger Zone */}
+      <SettingsSecurityPanel
+        business={business}
+        userEmail={userEmail}
+        role={role}
+        currentUserId={currentUserId}
+        members={members}
+        canManageBusiness={canManageBusiness}
+        onToast={showToast}
+      />
     </div>
   );
 }

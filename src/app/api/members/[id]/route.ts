@@ -32,6 +32,38 @@ export async function PATCH(
     );
   }
 
+  // Fetch target member first to enforce self/owner/last-owner safeguards
+  const { data: target } = await ctx.supabase
+    .from("business_members")
+    .select("id, user_id, role")
+    .eq("id", id)
+    .eq("business_id", ctx.businessId)
+    .maybeSingle();
+
+  if (!target) {
+    return NextResponse.json({ error: "Anggota tidak ditemukan." }, { status: 404 });
+  }
+
+  if (target.user_id === ctx.user.id) {
+    return NextResponse.json(
+      { error: "Anda tidak dapat mengubah peran diri sendiri." },
+      { status: 400 }
+    );
+  }
+
+  if (target.role === "owner") {
+    if (ctx.role !== "owner") {
+      return NextResponse.json(
+        { error: "Admin tidak dapat mengubah peran Pemilik." },
+        { status: 403 }
+      );
+    }
+    return NextResponse.json(
+      { error: "Peran Pemilik tidak bisa diturunkan langsung. Gunakan fitur Transfer Kepemilikan." },
+      { status: 400 }
+    );
+  }
+
   const { data, error } = await ctx.supabase
     .from("business_members")
     .update({ role: parsed.data.role })
@@ -54,7 +86,7 @@ export async function PATCH(
     action: "member.role_change",
     entityType: "business_members",
     entityId: id,
-    metadata: { new_role: parsed.data.role },
+    metadata: { old_role: target.role, new_role: parsed.data.role },
   });
 
   return NextResponse.json({ member: data });
@@ -70,6 +102,31 @@ export async function DELETE(
   const { id } = await params;
   if (!isUuid(id)) {
     return NextResponse.json({ error: "ID anggota tidak valid" }, { status: 400 });
+  }
+
+  const { data: target } = await ctx.supabase
+    .from("business_members")
+    .select("id, user_id, role")
+    .eq("id", id)
+    .eq("business_id", ctx.businessId)
+    .maybeSingle();
+
+  if (!target) {
+    return NextResponse.json({ error: "Anggota tidak ditemukan." }, { status: 404 });
+  }
+
+  if (target.user_id === ctx.user.id) {
+    return NextResponse.json(
+      { error: "Anda tidak dapat mengeluarkan diri sendiri dari usaha." },
+      { status: 400 }
+    );
+  }
+
+  if (target.role === "owner") {
+    return NextResponse.json(
+      { error: "Pemilik terakhir tidak dapat dikeluarkan dari usaha." },
+      { status: 400 }
+    );
   }
 
   const { error } = await ctx.supabase
@@ -92,6 +149,7 @@ export async function DELETE(
     action: "member.remove",
     entityType: "business_members",
     entityId: id,
+    metadata: { removed_role: target.role, removed_user_id: target.user_id },
   });
 
   return NextResponse.json({ ok: true });

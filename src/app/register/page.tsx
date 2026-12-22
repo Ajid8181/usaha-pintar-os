@@ -67,6 +67,10 @@ export default function RegisterPage() {
         }
       }
 
+      const params = new URLSearchParams(window.location.search);
+      const next = params.get("next") ?? "/onboarding";
+      const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/onboarding";
+
       const supabase = createClient();
       const { data, error: signUpError } = await supabase.auth.signUp({
         email: email.trim(),
@@ -76,7 +80,7 @@ export default function RegisterPage() {
             full_name: fullName.trim(),
             phone: phone.trim(),
           },
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=/onboarding`,
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
         },
       });
 
@@ -86,7 +90,7 @@ export default function RegisterPage() {
       }
 
       if (data.session) {
-        window.location.assign("/onboarding");
+        window.location.assign(safeNext);
       } else {
         setSuccessMsg(
           "Pendaftaran berhasil! Silakan cek kotak masuk atau folder spam email Anda untuk verifikasi sebelum masuk."
