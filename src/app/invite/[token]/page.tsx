@@ -2,7 +2,7 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { BrandLogo } from "@/components/brand-logo";
 import { CheckCircle2, Loader2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -54,15 +54,7 @@ export default function AcceptInvitePage({
       <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center">
           <Link href="/" className="flex items-center">
-            <Image
-              src="/logo.png"
-              alt="Usaha Pintar OS"
-              width={640}
-              height={146}
-              sizes="180px"
-              className="h-10 w-auto object-contain"
-              priority
-            />
+            <BrandLogo className="h-10 w-auto object-contain" sizes="180px" priority />
           </Link>
         </div>
 

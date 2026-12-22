@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Image from "next/image";
+import { BrandLogo } from "@/components/brand-logo";
 import { ArrowLeft } from "lucide-react";
 
 export const metadata: Metadata = {
@@ -16,15 +16,7 @@ export default function PrivacyPage() {
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="flex items-center">
-            <Image
-              src="/logo.png"
-              alt="Usaha Pintar OS"
-              width={640}
-              height={146}
-              sizes="160px"
-              className="h-8 w-auto object-contain"
-              priority
-            />
+            <BrandLogo className="h-8 w-auto object-contain" sizes="160px" priority />
           </Link>
           <Link
             href="/"

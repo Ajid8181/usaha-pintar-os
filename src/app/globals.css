@@ -133,6 +133,20 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Theme-aware brand logo switching (zero hydration flash) */
+.brand-logo-dark {
+  display: none;
+}
+.brand-logo-light {
+  display: block;
+}
+[data-theme="dark"] .brand-logo-dark {
+  display: block;
+}
+[data-theme="dark"] .brand-logo-light {
+  display: none;
+}
+
 /* Harmonized Dark Mode Surface Mapping (keeps every existing page crisp & WCAG AA) */
 [data-theme="dark"] .bg-white {
   background-color: rgba(255, 255, 255, 0.055) !important;

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Image from "next/image";
+import { BrandLogo } from "@/components/brand-logo";
 import {
   ArrowRight,
   BarChart3,
@@ -123,13 +123,9 @@ export default function LandingPage() {
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="flex items-center">
-            <Image
-              src="/logo.png"
-              alt="Usaha Pintar OS"
-              width={640}
-              height={146}
-              sizes="(max-width: 640px) 130px, 160px"
+            <BrandLogo
               className="h-8 w-auto object-contain"
+              sizes="(max-width: 640px) 130px, 160px"
               priority
             />
           </Link>
@@ -346,14 +342,7 @@ export default function LandingPage() {
       <footer className="border-t border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="space-y-1">
-            <Image
-              src="/logo.png"
-              alt="Usaha Pintar OS"
-              width={640}
-              height={146}
-              sizes="140px"
-              className="h-7 w-auto object-contain"
-            />
+            <BrandLogo className="h-7 w-auto object-contain" sizes="140px" />
             <p className="text-xs text-slate-600">
               © {new Date().getFullYear()} Usaha Pintar OS. Aplikasi kasir & keuangan UMKM Indonesia.
             </p>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { BrandLogo } from "@/components/brand-logo";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -51,15 +51,7 @@ export default function LoginPage() {
       <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center">
           <Link href="/" className="flex items-center">
-            <Image
-              src="/logo.png"
-              alt="Usaha Pintar OS"
-              width={640}
-              height={146}
-              sizes="180px"
-              className="h-10 w-auto object-contain"
-              priority
-            />
+            <BrandLogo className="h-10 w-auto object-contain" sizes="180px" priority />
           </Link>
           <p className="mt-2 text-sm text-slate-600">
             Masuk untuk memantau penjualan dan untung bersih usaha Anda

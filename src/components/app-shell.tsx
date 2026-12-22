@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Boxes,
@@ -24,6 +23,7 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { createClient } from "@/lib/supabase/client";
 import { canCreateSale, ROLE_LABELS } from "@/lib/rbac";
@@ -227,15 +227,7 @@ export function AppShell({
               </span>
             </>
           ) : (
-            <Image
-              src="/logo.png"
-              alt="Usaha Pintar OS"
-              width={640}
-              height={146}
-              sizes="150px"
-              className="h-7 w-auto object-contain"
-              priority
-            />
+            <BrandLogo className="h-7 w-auto object-contain" sizes="150px" priority />
           )}
         </Link>
         <button
