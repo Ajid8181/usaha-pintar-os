@@ -45,6 +45,10 @@ export async function POST(request: Request) {
     payment_method: parsed.data.payment_method,
     expense_date: parsed.data.expense_date,
     is_inventory_purchase: parsed.data.is_inventory_purchase,
+    receipt_url: parsed.data.receipt_url ?? null,
+    is_recurring: parsed.data.is_recurring ?? false,
+    recurring_day: parsed.data.is_recurring ? (parsed.data.recurring_day ?? Number(parsed.data.expense_date.slice(8, 10))) : null,
+    recurring_last_generated: parsed.data.is_recurring ? parsed.data.expense_date.slice(0, 7) : null,
     created_by: ctx.user.id,
   };
 
@@ -54,8 +58,13 @@ export async function POST(request: Request) {
     .select()
     .maybeSingle();
 
-  // Fallback if SQL migration adding is_inventory_purchase has not been executed yet
-  if (error && error.message.toLowerCase().includes("is_inventory_purchase")) {
+  // Fallback if Sprint 3 migration columns have not been executed yet
+  if (
+    error &&
+    /is_inventory_purchase|receipt_url|is_recurring|recurring_day|recurring_last_generated/i.test(
+      error.message
+    )
+  ) {
     const legacyPayload = {
       business_id: ctx.businessId,
       category: parsed.data.category,

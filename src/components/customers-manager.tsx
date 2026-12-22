@@ -1,8 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, Search, Trash2, UserPlus } from "lucide-react";
+import { Eye, Loader2, Search, Trash2, UserPlus } from "lucide-react";
+import { formatIDR } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -189,37 +192,67 @@ export function CustomersManager({
           ) : (
             <>
               <div className="max-h-[65vh] overflow-auto rounded-lg border border-slate-200">
-                <table className="w-full min-w-[640px] text-left text-sm">
+                <table className="w-full min-w-[740px] text-left text-sm">
                   <thead className="sticky-thead">
                     <tr className="text-xs text-slate-600">
                       <th className="px-3 py-2.5 font-medium whitespace-nowrap">Nama</th>
                       <th className="px-3 py-2.5 font-medium whitespace-nowrap">Telepon</th>
                       <th className="px-3 py-2.5 font-medium whitespace-nowrap">Email</th>
-                      <th className="px-3 py-2.5 font-medium whitespace-nowrap">Alamat</th>
-                      {canDelete && <th className="px-3 py-2.5 font-medium text-right whitespace-nowrap">Aksi</th>}
+                      <th className="px-3 py-2.5 font-medium text-right whitespace-nowrap">Poin</th>
+                      <th className="px-3 py-2.5 font-medium text-right whitespace-nowrap">Sisa Hutang</th>
+                      <th className="px-3 py-2.5 font-medium text-right whitespace-nowrap">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {paginatedCustomers.map((c) => (
-                      <tr key={c.id}>
-                        <td className="px-3 py-3 font-medium text-slate-900">{c.name}</td>
-                        <td className="whitespace-nowrap px-3 py-3 text-slate-600">{c.phone || "-"}</td>
-                        <td className="px-3 py-3 text-slate-600">{c.email || "-"}</td>
-                        <td className="px-3 py-3 text-slate-600">{c.address || "-"}</td>
-                        {canDelete && (
-                          <td className="px-3 py-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() => handleDelete(c.id, c.name)}
-                              className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                              title="Hapus pelanggan"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
+                    {paginatedCustomers.map((c) => {
+                      const debt = Number(c.debt_balance ?? 0);
+                      const pts = Number(c.loyalty_points ?? 0);
+                      return (
+                        <tr key={c.id} className="hover:bg-emerald-50/30">
+                          <td className="px-3 py-3 font-medium text-slate-900">
+                            <Link href={`/customers/${c.id}`} className="hover:text-emerald-700 hover:underline">
+                              {c.name}
+                            </Link>
                           </td>
-                        )}
-                      </tr>
-                    ))}
+                          <td className="whitespace-nowrap px-3 py-3 text-slate-600">{c.phone || "-"}</td>
+                          <td className="px-3 py-3 text-slate-600">{c.email || "-"}</td>
+                          <td className="whitespace-nowrap px-3 py-3 text-right font-medium text-emerald-700 tabular-nums">
+                            {pts} pts
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-3 text-right">
+                            {debt > 0 ? (
+                              <Badge variant="warning" className="tabular-nums">
+                                {formatIDR(debt)}
+                              </Badge>
+                            ) : (
+                              <span className="text-xs text-slate-400">Lunas</span>
+                            )}
+                          </td>
+                          <td className="px-3 py-3 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1">
+                              <Link
+                                href={`/customers/${c.id}`}
+                                className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                                title="Lihat detail pelanggan"
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                                Detail
+                              </Link>
+                              {canDelete && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDelete(c.id, c.name)}
+                                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                                  title="Hapus pelanggan"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

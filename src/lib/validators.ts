@@ -75,16 +75,40 @@ export const inviteMemberSchema = z.object({
   }),
 });
 
+export const productVariantSchema = z.object({
+  id: z.string().trim().min(1).max(60),
+  name: z.string().trim().min(1, "Nama varian wajib diisi").max(60),
+  price_diff: z.coerce.number().default(0),
+  stock: z.coerce.number().int().min(0).nullable().optional().default(null),
+});
+
 export const productSchema = z.object({
   sku: z.string().trim().max(50).optional().default(""),
+  barcode: z.string().trim().max(80).optional().default(""),
   name: z.string().trim().min(1, "Nama produk wajib diisi").max(120),
   category: z.string().trim().min(1, "Kategori wajib diisi").max(60),
   unit: z.string().trim().min(1, "Satuan wajib diisi").max(20),
+  product_type: z.enum(["sellable", "ingredient"]).optional().default("sellable"),
   cost_price: z.coerce.number().min(0, "Harga modal tidak boleh negatif"),
   sell_price: z.coerce.number().min(0, "Harga jual tidak boleh negatif"),
+  wholesale_price: z.coerce.number().min(0).nullable().optional().default(null),
+  wholesale_min_qty: z.coerce.number().int().min(1).optional().default(1),
   stock: z.coerce.number().int("Stok harus bilangan bulat").min(0, "Stok tidak boleh negatif"),
   min_stock: z.coerce.number().int("Stok minimum harus bilangan bulat").min(0, "Stok minimum tidak boleh negatif"),
+  image_url: z.string().trim().url().nullable().optional(),
+  variants: z.array(productVariantSchema).max(20).optional().default([]),
   is_active: z.boolean().optional().default(true),
+});
+
+export const recipeSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        ingredient_id: z.string().uuid("ID bahan tidak valid"),
+        quantity: z.coerce.number().positive("Takaran bahan harus lebih dari 0"),
+      })
+    )
+    .max(50),
 });
 
 export const stockAdjustmentSchema = z.object({
@@ -109,12 +133,27 @@ export const saleItemInputSchema = z.object({
   quantity: z.coerce.number().int().min(1, "Kuantitas minimal 1"),
 });
 
+export const voidSaleSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(3, "Alasan pembatalan wajib diisi minimal 3 karakter")
+    .max(250),
+});
+
+export const debtEntrySchema = z.object({
+  type: z.enum(["debt", "payment"]),
+  amount: z.coerce.number().positive("Nominal harus lebih dari 0"),
+  note: z.string().trim().max(200).optional().default(""),
+});
+
 export const saleSchema = z.object({
   customer_id: z.string().uuid().nullable().optional(),
   payment_method: z.enum(["cash", "qris", "transfer", "debit", "credit"], {
     message: "Metode pembayaran tidak valid",
   }),
   discount: z.coerce.number().min(0, "Diskon tidak boleh negatif").default(0),
+  points_redeemed: z.coerce.number().int().min(0).optional().default(0),
   notes: z.string().trim().max(300).optional().default(""),
   idempotency_key: z.string().trim().min(8).max(120).optional(),
   items: z.array(saleItemInputSchema).min(1, "Pilih minimal 1 produk"),
@@ -127,6 +166,9 @@ export const expenseSchema = z.object({
   payment_method: z.enum(["cash", "transfer", "qris", "debit", "credit"]).default("cash"),
   expense_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD"),
   is_inventory_purchase: z.boolean().optional().default(false),
+  receipt_url: z.string().trim().url().nullable().optional(),
+  is_recurring: z.boolean().optional().default(false),
+  recurring_day: z.coerce.number().int().min(1).max(28).nullable().optional(),
 });
 
 export const profileSchema = z.object({

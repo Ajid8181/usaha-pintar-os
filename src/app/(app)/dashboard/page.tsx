@@ -340,11 +340,11 @@ export default async function DashboardPage() {
       </div>
 
       {/* Payment Breakdown & Recent Sales */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card>
+      <div className="grid min-w-0 gap-6 lg:grid-cols-3">
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Wallet className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+              <Wallet className="h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true" />
               Metode Pembayaran
             </CardTitle>
             <CardDescription>Distribusi 30 hari terakhir</CardDescription>
@@ -356,15 +356,15 @@ export default async function DashboardPage() {
               Array.from(paymentBreakdown.entries()).map(([method, v]) => (
                 <div
                   key={method}
-                  className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-2.5 text-sm"
+                  className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-2.5 text-sm"
                 >
-                  <div>
+                  <div className="min-w-0 truncate">
                     <span className="font-semibold text-slate-900">
                       {PAYMENT_LABELS[method as keyof typeof PAYMENT_LABELS] ?? method}
                     </span>
-                    <span className="ml-2 text-xs text-slate-500">({v.count})</span>
+                    <span className="ml-1.5 text-xs text-slate-500 tabular-nums">({v.count})</span>
                   </div>
-                  <span className="tabular-nums font-bold text-slate-900">
+                  <span className="shrink-0 tabular-nums font-bold text-slate-900">
                     {formatIDR(v.total)}
                   </span>
                 </div>
@@ -373,58 +373,102 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-2">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
+        <Card className="min-w-0 lg:col-span-2">
+          <CardHeader className="flex flex-row items-start justify-between gap-3">
+            <div className="min-w-0">
               <CardTitle>Transaksi Terbaru</CardTitle>
-              <CardDescription>Riwayat penjualan terakhir di {business.name}</CardDescription>
+              <CardDescription className="truncate">
+                Riwayat penjualan terakhir di {business.name}
+              </CardDescription>
             </div>
-            <Link href="/sales" className="text-xs font-semibold text-emerald-600 hover:underline">
+            <Link
+              href="/sales"
+              className="shrink-0 whitespace-nowrap text-xs font-semibold text-emerald-600 hover:underline"
+            >
               Lihat Semua →
             </Link>
           </CardHeader>
-          <CardContent>
+          <CardContent className="min-w-0">
             {recentSales.length === 0 ? (
               <p className="py-6 text-center text-sm text-slate-500">
                 Belum ada transaksi tercatat. Mulai transaksi pertama di Kasir.
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[540px] text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-200 text-xs text-slate-500">
-                      <th className="px-2 pb-2.5 font-medium">Struk</th>
-                      <th className="px-2 pb-2.5 font-medium">Waktu</th>
-                      <th className="px-2 pb-2.5 font-medium">Pelanggan</th>
-                      <th className="px-2 pb-2.5 font-medium text-right">Total</th>
-                      <th className="px-2 pb-2.5 font-medium text-right">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {recentSales.map((sale) => (
-                      <tr key={sale.id}>
-                        <td className="px-2 py-3 font-mono text-xs font-medium text-slate-900">
-                          {sale.invoice_number}
-                        </td>
-                        <td className="whitespace-nowrap px-2 py-3 text-xs text-slate-600">
+              <>
+                {/* Mobile card list (zero horizontal overflow) */}
+                <div className="space-y-2.5 sm:hidden">
+                  {recentSales.map((sale) => (
+                    <Link
+                      key={sale.id}
+                      href="/sales"
+                      className="block rounded-xl border border-slate-100 bg-slate-50 p-3 transition hover:border-emerald-200"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate font-mono text-xs font-semibold text-slate-900">
+                            {sale.invoice_number}
+                          </p>
+                          <p className="mt-0.5 truncate text-xs text-slate-600">
+                            {sale.customers?.name ?? "Pelanggan Umum"}
+                          </p>
+                        </div>
+                        <Badge
+                          className="shrink-0"
+                          variant={sale.status === "completed" ? "default" : "destructive"}
+                        >
+                          {sale.status === "completed" ? "Selesai" : "Dibatalkan"}
+                        </Badge>
+                      </div>
+                      <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2">
+                        <span className="truncate text-[11px] text-slate-500">
                           {formatDateTimeID(sale.sold_at, timeZone)}
-                        </td>
-                        <td className="px-2 py-3 text-slate-700">
-                          {sale.customers?.name ?? "Pelanggan Umum"}
-                        </td>
-                        <td className="whitespace-nowrap px-2 py-3 text-right tabular-nums font-bold text-slate-900">
+                        </span>
+                        <span className="shrink-0 tabular-nums text-sm font-bold text-slate-900">
                           {formatIDR(sale.total)}
-                        </td>
-                        <td className="px-2 py-3 text-right">
-                          <Badge variant={sale.status === "completed" ? "default" : "destructive"}>
-                            {sale.status === "completed" ? "Selesai" : "Dibatalkan"}
-                          </Badge>
-                        </td>
+                        </span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+
+                {/* Desktop table */}
+                <div className="hidden overflow-x-auto sm:block">
+                  <table className="w-full min-w-[540px] text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-xs text-slate-500">
+                        <th className="px-2 pb-2.5 font-medium">Struk</th>
+                        <th className="px-2 pb-2.5 font-medium">Waktu</th>
+                        <th className="px-2 pb-2.5 font-medium">Pelanggan</th>
+                        <th className="px-2 pb-2.5 font-medium text-right">Total</th>
+                        <th className="px-2 pb-2.5 font-medium text-right">Status</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {recentSales.map((sale) => (
+                        <tr key={sale.id}>
+                          <td className="px-2 py-3 font-mono text-xs font-medium text-slate-900">
+                            {sale.invoice_number}
+                          </td>
+                          <td className="whitespace-nowrap px-2 py-3 text-xs text-slate-600">
+                            {formatDateTimeID(sale.sold_at, timeZone)}
+                          </td>
+                          <td className="px-2 py-3 text-slate-700">
+                            {sale.customers?.name ?? "Pelanggan Umum"}
+                          </td>
+                          <td className="whitespace-nowrap px-2 py-3 text-right tabular-nums font-bold text-slate-900">
+                            {formatIDR(sale.total)}
+                          </td>
+                          <td className="px-2 py-3 text-right">
+                            <Badge variant={sale.status === "completed" ? "default" : "destructive"}>
+                              {sale.status === "completed" ? "Selesai" : "Dibatalkan"}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </CardContent>
         </Card>

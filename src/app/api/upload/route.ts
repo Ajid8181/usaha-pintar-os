@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   const file = formData.get("file");
   const businessId = formData.get("businessId");
 
-  if (kind !== "avatar" && kind !== "logo") {
+  if (kind !== "avatar" && kind !== "logo" && kind !== "receipt" && kind !== "product") {
     return NextResponse.json({ error: "Jenis file tidak dikenali." }, { status: 400 });
   }
 
@@ -56,6 +56,25 @@ export async function POST(request: Request) {
 
   if (kind === "avatar") {
     objectPath = `avatars/${user.id}/avatar-${Date.now()}.${ext}`;
+  } else if (kind === "receipt" || kind === "product") {
+    if (!isUuid(businessId)) {
+      return NextResponse.json({ error: "ID bisnis tidak valid." }, { status: 400 });
+    }
+    const { data: membership } = await supabase
+      .from("business_members")
+      .select("role")
+      .eq("business_id", businessId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (!membership || !["owner", "admin", "manager"].includes(membership.role as string)) {
+      return NextResponse.json(
+        { error: "Anda tidak memiliki izin untuk mengunggah file ini." },
+        { status: 403 }
+      );
+    }
+    const folder = kind === "receipt" ? "receipts" : "products";
+    objectPath = `${folder}/${businessId}/${kind}-${Date.now()}.${ext}`;
   } else {
     if (!isUuid(businessId)) {
       return NextResponse.json({ error: "ID bisnis tidak valid." }, { status: 400 });
@@ -120,7 +139,7 @@ export async function DELETE(request: Request) {
   const businessId = body?.businessId;
   const url = typeof body?.url === "string" ? body.url : "";
 
-  if (kind !== "avatar" && kind !== "logo") {
+  if (kind !== "avatar" && kind !== "logo" && kind !== "receipt" && kind !== "product") {
     return NextResponse.json({ error: "Jenis file tidak dikenali." }, { status: 400 });
   }
 

@@ -38,6 +38,7 @@ import {
   type ReceiptSettings,
 } from "@/lib/settings-types";
 import { formatDateTimeID, formatIDR } from "@/lib/utils";
+import { BarcodeScannerModal } from "@/components/barcode-scanner-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -104,6 +105,7 @@ export function PosTerminal({
   const router = useRouter();
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [search, setSearch] = useState("");
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("Semua");
   const [cart, setCart] = useState<CartItem[]>([]);
   const [customerId, setCustomerId] = useState<string>("");
@@ -329,6 +331,26 @@ export function PosTerminal({
     setShowWaPrompt(false);
     setWaPhoneInput("");
     setWaPhoneError(null);
+  }
+
+  function handleBarcodeDetected(rawCode: string) {
+    const code = rawCode.trim().toLowerCase();
+    const match = products.find(
+      (p) =>
+        (p.barcode && p.barcode.toLowerCase() === code) ||
+        (p.sku && p.sku.toLowerCase() === code)
+    );
+    setScannerOpen(false);
+    if (!match) {
+      setError(`Produk dengan barcode "${rawCode}" tidak ditemukan.`);
+      return;
+    }
+    if (match.stock <= 0) {
+      setError(`Stok "${match.name}" sedang habis.`);
+      return;
+    }
+    setError(null);
+    addToCart(match);
   }
 
   return (
@@ -594,13 +616,19 @@ export function PosTerminal({
               type="button"
               variant="outline"
               className="h-11 px-3 shrink-0"
-              aria-label="Fokus input scan barcode"
-              title="Scan Barcode (USB/Bluetooth)"
-              onClick={() => searchInputRef.current?.focus()}
+              aria-label="Scan barcode dengan kamera"
+              title="Scan Barcode Kamera"
+              onClick={() => setScannerOpen(true)}
             >
               <ScanBarcode className="h-5 w-5 text-emerald-500" aria-hidden="true" />
             </Button>
           </div>
+
+          <BarcodeScannerModal
+            open={scannerOpen}
+            onClose={() => setScannerOpen(false)}
+            onDetected={handleBarcodeDetected}
+          />
 
           {/* Category Filter Chips */}
           {categories.length > 1 && (

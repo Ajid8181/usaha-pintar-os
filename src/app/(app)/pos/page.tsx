@@ -29,6 +29,10 @@ export default async function PosPage() {
       .order("name", { ascending: true }),
   ]);
 
+  const sellableProducts = ((products ?? []) as Product[]).filter(
+    (p) => p.product_type !== "ingredient"
+  );
+
   return (
     <PosTerminal
       businessName={business.name}
@@ -42,7 +46,7 @@ export default async function PosPage() {
       taxEnabled={Boolean(business.tax_enabled)}
       taxLabel={business.tax_label || "Pajak"}
       taxPercent={Number(business.tax_percent ?? 0)}
-      products={(products ?? []) as Product[]}
+      products={sellableProducts}
       customers={(customers ?? []) as Customer[]}
     />
   );

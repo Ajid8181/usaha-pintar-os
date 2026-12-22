@@ -37,13 +37,38 @@ export async function PATCH(
     .eq("business_id", ctx.businessId)
     .maybeSingle();
 
-  const { data, error } = await ctx.supabase
+  let { data, error } = await ctx.supabase
     .from("products")
     .update(safeUpdate)
     .eq("id", id)
     .eq("business_id", ctx.businessId)
     .select()
     .maybeSingle();
+
+  if (
+    error &&
+    /barcode|product_type|wholesale_price|wholesale_min_qty|variants|image_url/i.test(error.message)
+  ) {
+    const legacyUpdate = {
+      ...(safeUpdate.sku !== undefined ? { sku: safeUpdate.sku } : {}),
+      ...(safeUpdate.name !== undefined ? { name: safeUpdate.name } : {}),
+      ...(safeUpdate.category !== undefined ? { category: safeUpdate.category } : {}),
+      ...(safeUpdate.unit !== undefined ? { unit: safeUpdate.unit } : {}),
+      ...(safeUpdate.cost_price !== undefined ? { cost_price: safeUpdate.cost_price } : {}),
+      ...(safeUpdate.sell_price !== undefined ? { sell_price: safeUpdate.sell_price } : {}),
+      ...(safeUpdate.min_stock !== undefined ? { min_stock: safeUpdate.min_stock } : {}),
+      ...(safeUpdate.is_active !== undefined ? { is_active: safeUpdate.is_active } : {}),
+    };
+    const retry = await ctx.supabase
+      .from("products")
+      .update(legacyUpdate)
+      .eq("id", id)
+      .eq("business_id", ctx.businessId)
+      .select()
+      .maybeSingle();
+    data = retry.data;
+    error = retry.error;
+  }
 
   if (error || !data) {
     return NextResponse.json(

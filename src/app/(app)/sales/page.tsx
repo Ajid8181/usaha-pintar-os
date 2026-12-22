@@ -17,9 +17,29 @@ export default async function SalesPage() {
     .order("sold_at", { ascending: false })
     .limit(200);
 
+  const rawSales = (data ?? []) as Sale[];
+  const cashierIds = Array.from(
+    new Set(rawSales.map((s) => s.cashier_id).filter((id): id is string => Boolean(id)))
+  );
+  const cashierMap = new Map<string, string>();
+  if (cashierIds.length > 0) {
+    const { data: profiles } = await supabase
+      .from("profiles")
+      .select("id, full_name, email")
+      .in("id", cashierIds);
+    for (const p of profiles ?? []) {
+      cashierMap.set(p.id, p.full_name || p.email || "Kasir");
+    }
+  }
+
+  const enrichedSales: Sale[] = rawSales.map((s) => ({
+    ...s,
+    cashier_name: s.cashier_id ? cashierMap.get(s.cashier_id) ?? "Kasir" : "Kasir",
+  }));
+
   return (
     <SalesHistory
-      initialSales={(data ?? []) as Sale[]}
+      initialSales={enrichedSales}
       canVoid={canVoidSale(ctx.role)}
       businessName={business.name}
       businessAddress={business.address}

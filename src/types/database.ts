@@ -61,19 +61,40 @@ export interface BusinessMembershipWithBusiness {
   businesses: Business;
 }
 
+export type ProductType = "sellable" | "ingredient";
+
+export interface ProductVariant {
+  id: string;
+  name: string;
+  price_diff: number;
+  stock: number | null; // null = pakai stok produk utama
+}
+
+export interface ProductRecipeItem {
+  id?: string;
+  ingredient_id: string;
+  quantity: number;
+  ingredient?: Pick<Product, "id" | "name" | "unit" | "cost_price" | "stock"> | null;
+}
+
 export interface Product {
   id: string;
   business_id: string;
   sku: string;
+  barcode?: string;
   name: string;
   category: string;
   unit: string;
+  product_type?: ProductType;
   cost_price: number;
   sell_price: number;
+  wholesale_price?: number | null;
+  wholesale_min_qty?: number;
   stock: number;
   min_stock: number;
   is_active: boolean;
   image_url?: string | null;
+  variants?: ProductVariant[];
   created_at: string;
   updated_at: string;
 }
@@ -101,8 +122,21 @@ export interface Customer {
   email: string;
   address: string;
   notes: string;
+  loyalty_points?: number;
+  debt_balance?: number;
   created_at: string;
   updated_at: string;
+}
+
+export interface CustomerDebtLog {
+  id: string;
+  business_id: string;
+  customer_id: string;
+  type: "debt" | "payment";
+  amount: number;
+  note: string;
+  created_by: string | null;
+  created_at: string;
 }
 
 export interface Sale {
@@ -111,6 +145,7 @@ export interface Sale {
   invoice_number: string;
   customer_id: string | null;
   cashier_id: string | null;
+  cashier_name?: string | null;
   payment_method: PaymentMethod;
   status: SaleStatus;
   subtotal: number;
@@ -119,6 +154,9 @@ export interface Sale {
   total_cost: number;
   profit: number;
   notes: string;
+  void_reason?: string | null;
+  voided_by?: string | null;
+  voided_at?: string | null;
   sold_at: string;
   created_at: string;
   customers?: Pick<Customer, "id" | "name" | "phone"> | null;
@@ -146,6 +184,10 @@ export interface Expense {
   payment_method: PaymentMethod;
   expense_date: string;
   is_inventory_purchase?: boolean;
+  receipt_url?: string | null;
+  is_recurring?: boolean;
+  recurring_day?: number | null;
+  recurring_last_generated?: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;

@@ -18,6 +18,7 @@ export default async function ProductsPage() {
     <ProductsManager
       initialProducts={(data ?? []) as Product[]}
       canEdit={canManageProducts(ctx.role)}
+      businessId={ctx.activeBusiness!.id}
     />
   );
 }
