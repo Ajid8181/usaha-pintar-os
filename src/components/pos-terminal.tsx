@@ -13,9 +13,11 @@ import {
   PackagePlus,
   Plus,
   Printer,
+  ScanBarcode,
   Search,
   ShoppingCart,
   Trash2,
+  X,
 } from "lucide-react";
 import {
   PAYMENT_LABELS,
@@ -118,6 +120,8 @@ export function PosTerminal({
   const [showWaPrompt, setShowWaPrompt] = useState(false);
   const [waPhoneInput, setWaPhoneInput] = useState("");
   const [waPhoneError, setWaPhoneError] = useState<string | null>(null);
+  const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   // Kept stable across retries/double-taps for the same cart checkout
   const idempotencyKeyRef = useRef<string>(generateIdempotencyKey());
@@ -261,6 +265,7 @@ export function PosTerminal({
         cashReceived: isCash ? cashReceivedNum : null,
         changeAmount: isCash ? cashChange : null,
       });
+      setMobileCartOpen(false);
       setShowWaPrompt(false);
       setWaPhoneInput("");
       setWaPhoneError(null);
@@ -570,18 +575,31 @@ export function PosTerminal({
       <div className="grid gap-6 lg:grid-cols-3 print:hidden">
         {/* Product Catalog */}
         <div className="space-y-4 lg:col-span-2">
-          <div className="relative">
-            <Search
-              className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
-              aria-hidden="true"
-            />
-            <Input
-              aria-label="Cari produk atau kode barang"
-              className="pl-9 bg-white h-11"
-              placeholder="Cari nama produk atau kode..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Search
+                className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+                aria-hidden="true"
+              />
+              <Input
+                ref={searchInputRef}
+                aria-label="Cari produk atau kode barang"
+                className="pl-9 bg-white h-11"
+                placeholder="Cari nama produk atau scan barcode..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 px-3 shrink-0"
+              aria-label="Fokus input scan barcode"
+              title="Scan Barcode (USB/Bluetooth)"
+              onClick={() => searchInputRef.current?.focus()}
+            >
+              <ScanBarcode className="h-5 w-5 text-emerald-500" aria-hidden="true" />
+            </Button>
           </div>
 
           {/* Category Filter Chips */}
@@ -705,13 +723,33 @@ export function PosTerminal({
           )}
         </div>
 
-        {/* Cart & Checkout */}
-        <Card className="h-fit sticky top-6">
-          <CardHeader className="border-b border-slate-100">
+        {/* Cart & Checkout (Desktop Sticky / Mobile Bottom-Sheet) */}
+        {mobileCartOpen && (
+          <div
+            className="fixed inset-0 z-40 bg-black/55 backdrop-blur-xs lg:hidden"
+            onClick={() => setMobileCartOpen(false)}
+          />
+        )}
+        <Card
+          className={`h-fit lg:sticky lg:top-20 ${
+            mobileCartOpen
+              ? "fixed inset-x-0 bottom-14 z-50 max-h-[82vh] overflow-y-auto rounded-b-none rounded-t-[24px] shadow-2xl lg:relative lg:bottom-auto lg:rounded-[22px]"
+              : "hidden lg:block"
+          }`}
+        >
+          <CardHeader className="border-b border-slate-100 flex flex-row items-center justify-between space-y-0">
             <CardTitle className="flex items-center gap-2">
-              <ShoppingCart className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+              <ShoppingCart className="h-4 w-4 text-emerald-500" aria-hidden="true" />
               Keranjang Belanja
             </CardTitle>
+            <button
+              type="button"
+              onClick={() => setMobileCartOpen(false)}
+              aria-label="Tutup keranjang"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 lg:hidden cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </CardHeader>
           <CardContent className="pt-4">
             <form onSubmit={handleCheckout} className="space-y-4">
@@ -986,6 +1024,25 @@ export function PosTerminal({
           </CardContent>
         </Card>
       </div>
+
+      {/* Mobile Sticky Cart Summary Bar */}
+      {!mobileCartOpen && (
+        <div className="fixed inset-x-3 bottom-[68px] z-30 lg:hidden print:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileCartOpen(true)}
+            className="btn-emerald-grad flex h-13 w-full items-center justify-between rounded-2xl px-4 text-sm shadow-xl cursor-pointer"
+          >
+            <span className="flex items-center gap-2 font-bold">
+              <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+              {cart.reduce((sum, it) => sum + it.quantity, 0)} Item
+            </span>
+            <span className="tabular-nums font-extrabold">
+              {formatIDR(totalDue)} · Lihat
+            </span>
+          </button>
+        </div>
+      )}
     </div>
   );
 }

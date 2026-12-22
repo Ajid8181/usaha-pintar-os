@@ -2,27 +2,36 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowUpRight,
-  Boxes,
-  Package,
-  Plus,
+  Award,
+  FileSpreadsheet,
+  PackagePlus,
+  Receipt,
   ShoppingCart,
   TrendingUp,
-  Users,
   Wallet,
 } from "lucide-react";
+import { CountUp } from "@/components/count-up";
+import { DashboardAreaChart } from "@/components/dashboard-charts";
 import { getActiveBusinessContext } from "@/lib/business-context";
-import { buildDailyCashflowSeries, calculateProfitMetrics } from "@/lib/finance";
-import { canCreateSale, canManageExpenses, canManageProducts } from "@/lib/rbac";
+import {
+  aggregateProductPerformance,
+  allocateSaleDiscountsToItems,
+  buildDailyCashflowSeries,
+  calculateProfitMetrics,
+} from "@/lib/finance";
+import { PAYMENT_LABELS } from "@/lib/pos-calc";
+import { canCreateSale } from "@/lib/rbac";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTimeID, formatIDR } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { Expense, Product, Sale } from "@/types/database";
+import type { Expense, Product, Sale, SaleItem } from "@/types/database";
 
 export default async function DashboardPage() {
   const ctx = await getActiveBusinessContext({ requireBusiness: true });
   const business = ctx.activeBusiness!;
   const role = ctx.role!;
+  const timeZone = business.timezone || "Asia/Jakarta";
   const supabase = await createClient();
 
   const thirtyDaysAgo = new Date();
@@ -32,9 +41,9 @@ export default async function DashboardPage() {
 
   const [
     { data: salesData },
+    { data: saleItemsData },
     { data: expensesData },
     { data: productsData },
-    { count: customerCount },
   ] = await Promise.all([
     supabase
       .from("sales")
@@ -42,6 +51,10 @@ export default async function DashboardPage() {
       .eq("business_id", business.id)
       .gte("sold_at", sinceIso)
       .order("sold_at", { ascending: false }),
+    supabase
+      .from("sale_items")
+      .select("sale_id, product_name, quantity, unit_price, unit_cost, subtotal, profit")
+      .eq("business_id", business.id),
     supabase
       .from("expenses")
       .select("*")
@@ -54,294 +67,368 @@ export default async function DashboardPage() {
       .eq("business_id", business.id)
       .eq("is_active", true)
       .order("stock", { ascending: true }),
-    supabase
-      .from("customers")
-      .select("*", { count: "exact", head: true })
-      .eq("business_id", business.id),
   ]);
 
   const sales = (salesData ?? []) as unknown as Sale[];
+  const rawSaleItems = (saleItemsData ?? []) as unknown as SaleItem[];
   const expenses = (expensesData ?? []) as unknown as Expense[];
   const products = (productsData ?? []) as unknown as Product[];
 
   const metrics = calculateProfitMetrics(sales, expenses);
-  const cashflow = buildDailyCashflowSeries(sales, expenses, 14);
-  const maxBarValue = Math.max(
-    1,
-    ...cashflow.map((d) => Math.max(d.revenue, d.expenses))
-  );
+  const series7 = buildDailyCashflowSeries(sales, expenses, 7);
+  const series30 = buildDailyCashflowSeries(sales, expenses, 30);
+
+  const reconciledItems = allocateSaleDiscountsToItems(rawSaleItems, sales);
+  const topProducts = aggregateProductPerformance(reconciledItems).slice(0, 5);
+  const maxProfit = Math.max(1, ...topProducts.map((p) => p.profit));
 
   const lowStockProducts = products.filter((p) => p.stock <= p.min_stock);
   const recentSales = sales.slice(0, 6);
 
+  const paymentBreakdown = new Map<string, { count: number; total: number }>();
+  for (const s of sales) {
+    if (s.status !== "completed") continue;
+    const prev = paymentBreakdown.get(s.payment_method) ?? { count: 0, total: 0 };
+    prev.count += 1;
+    prev.total += Number(s.total || 0);
+    paymentBreakdown.set(s.payment_method, prev);
+  }
+
+  const isBrandNew = products.length === 0 && sales.length === 0;
+  const heroMessage =
+    metrics.netProfit > 0 && lowStockProducts.length === 0
+      ? "Untung bersihmu positif. Stok aman, kasir siap ngebut."
+      : metrics.netProfit > 0
+      ? `Untung bersihmu positif. Perhatikan ${lowStockProducts.length} barang yang hampir habis.`
+      : sales.length > 0
+      ? "Pantau beban operasional dan produk margin tertinggi untuk dongkrak untung."
+      : "Siap mencatat penjualan pertamamu hari ini.";
+
   return (
     <div className="space-y-6">
-      {/* Header & Quick Actions */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Dashboard Bisnis
-          </h1>
-          <p className="text-sm text-slate-500">
-            Ringkasan performa 30 hari terakhir untuk <strong className="text-slate-700">{business.name}</strong>
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {canCreateSale(role) && (
-            <Link
-              href="/pos"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white shadow-xs hover:bg-emerald-700"
-            >
-              <ShoppingCart className="h-4 w-4" />
-              Buka Kasir POS
-            </Link>
-          )}
-          {canManageProducts(role) && (
+      {/* Guided Empty State for brand-new businesses */}
+      {isBrandNew ? (
+        <div className="glass-hero p-7 sm:p-10 text-white space-y-6">
+          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-400/15 px-3 py-1 text-xs font-semibold text-emerald-200">
+            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+            MULAI USAHA BARU
+          </span>
+          <div className="max-w-2xl space-y-2">
+            <h1 className="text-2xl sm:text-4xl font-extrabold tracking-[-0.02em]">
+              Selamat datang di {business.name}
+            </h1>
+            <p className="text-sm sm:text-base text-emerald-100/85">
+              Ikuti 2 langkah singkat ini agar ringkasan untung bersihmu langsung hidup:
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
             <Link
               href="/products"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="btn-emerald-grad inline-flex h-12 items-center gap-2 rounded-xl px-6 text-sm"
             >
-              <Plus className="h-4 w-4" />
-              Produk
+              <PackagePlus className="h-4 w-4" />
+              1. Tambah Produk Pertama
             </Link>
-          )}
-          {canManageExpenses(role) && (
             <Link
-              href="/expenses"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              href="/pos"
+              className="inline-flex h-12 items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-6 text-sm font-semibold text-white hover:bg-white/15"
             >
-              <Wallet className="h-4 w-4" />
-              Pengeluaran
+              <ShoppingCart className="h-4 w-4" />
+              2. Buka Kasir
             </Link>
-          )}
+          </div>
         </div>
-      </div>
+      ) : (
+        /* Fintech Hero Banner */
+        <section className="glass-hero relative overflow-hidden p-6 sm:p-8 text-white">
+          <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-3 max-w-xl">
+              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-400/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-200">
+                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                LIVE HARI INI
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-[-0.02em] leading-tight">
+                {heroMessage}
+              </h1>
+              <div className="flex flex-wrap gap-2.5 pt-1">
+                {canCreateSale(role) && (
+                  <Link
+                    href="/pos"
+                    className="btn-emerald-grad inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm"
+                  >
+                    <ShoppingCart className="h-4 w-4" />
+                    Buka Kasir
+                  </Link>
+                )}
+                <Link
+                  href="/reports"
+                  className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-5 text-sm font-semibold text-white backdrop-blur hover:bg-white/15"
+                >
+                  <FileSpreadsheet className="h-4 w-4" />
+                  Lihat Laporan
+                </Link>
+              </div>
+            </div>
 
-      {/* KPI Cards */}
+            {/* Hero Glass Net Profit Card */}
+            <div className="rounded-[22px] border border-white/15 bg-white/10 p-5 backdrop-blur-xl min-w-[260px] sm:min-w-[300px] space-y-3">
+              <div className="flex items-center justify-between text-xs text-emerald-100/80">
+                <span>Untung Bersih (30 Hari)</span>
+                <span className="rounded-full bg-emerald-400/20 px-2.5 py-0.5 font-semibold text-emerald-200 tabular-nums">
+                  Margin {metrics.netMarginPct.toFixed(1)}%
+                </span>
+              </div>
+              <p className="text-3xl sm:text-4xl font-extrabold tracking-[-0.03em] text-white">
+                <CountUp value={metrics.netProfit} currency />
+              </p>
+              <div className="grid grid-cols-2 gap-3 border-t border-white/15 pt-3 text-xs">
+                <div>
+                  <p className="text-emerald-100/70">Omzet</p>
+                  <p className="font-bold tabular-nums text-white">{formatIDR(metrics.netRevenue)}</p>
+                </div>
+                <div>
+                  <p className="text-emerald-100/70">Transaksi</p>
+                  <p className="font-bold tabular-nums text-white">
+                    {metrics.completedSalesCount} selesai
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 4 Key Stat Cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card>
+        <Card className="hover-lift">
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center justify-between">
-              <span>Omzet Bersih (30 Hari)</span>
-              <TrendingUp className="h-4 w-4 text-emerald-600" />
+              <span>Omzet Bersih</span>
+              <TrendingUp className="h-4 w-4 text-emerald-500" aria-hidden="true" />
             </CardDescription>
-            <CardTitle className="text-2xl font-bold">{formatIDR(metrics.netRevenue)}</CardTitle>
+            <CardTitle className="text-2xl font-extrabold">
+              <CountUp value={metrics.netRevenue} currency />
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-xs text-slate-500">
-              {metrics.completedSalesCount} transaksi selesai · Rata-rata {formatIDR(metrics.averageOrderValue)}
+            <p className="text-xs text-slate-500">30 hari terakhir setelah diskon</p>
+          </CardContent>
+        </Card>
+
+        <Card className="hover-lift">
+          <CardHeader className="pb-2">
+            <CardDescription className="flex items-center justify-between">
+              <span>Transaksi</span>
+              <Receipt className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+            </CardDescription>
+            <CardTitle className="text-2xl font-extrabold">
+              <CountUp value={metrics.completedSalesCount} />
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-xs text-slate-500 tabular-nums">
+              Rata-rata {formatIDR(metrics.averageOrderValue)} / struk
             </p>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="hover-lift">
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center justify-between">
-              <span>Laba Bersih (30 Hari)</span>
-              <ArrowUpRight className="h-4 w-4 text-emerald-600" />
+              <span>Produk Terlaris</span>
+              <Award className="h-4 w-4 text-emerald-500" aria-hidden="true" />
             </CardDescription>
-            <CardTitle
-              className={`text-2xl font-bold ${
-                metrics.netProfit >= 0 ? "text-emerald-700" : "text-rose-600"
-              }`}
-            >
-              {formatIDR(metrics.netProfit)}
+            <CardTitle className="text-lg font-bold truncate">
+              {topProducts[0]?.productName ?? "Belum ada"}
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-xs text-slate-500">
-              Laba kotor {formatIDR(metrics.grossProfit)} · Margin bersih {metrics.netMarginPct.toFixed(1)}%
+            <p className="text-xs text-slate-500 tabular-nums">
+              {topProducts[0]
+                ? `${topProducts[0].quantitySold} terjual · ${formatIDR(topProducts[0].profit)} laba`
+                : "Mulai catat transaksi di kasir"}
             </p>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center justify-between">
-              <span>Pengeluaran (30 Hari)</span>
-              <Wallet className="h-4 w-4 text-rose-500" />
-            </CardDescription>
-            <CardTitle className="text-2xl font-bold text-slate-900">
-              {formatIDR(metrics.totalExpenses)}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-slate-500">
-              {expenses.length} catatan biaya operasional
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center justify-between">
-              <span>Produk & Pelanggan</span>
-              <Package className="h-4 w-4 text-sky-600" />
-            </CardDescription>
-            <CardTitle className="text-2xl font-bold">
-              {products.length} <span className="text-sm font-normal text-slate-500">produk</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex items-center justify-between text-xs text-slate-500">
-            <span className="flex items-center gap-1">
-              <Users className="h-3.5 w-3.5" /> {customerCount ?? 0} pelanggan
-            </span>
-            {lowStockProducts.length > 0 ? (
-              <Badge variant="warning">{lowStockProducts.length} stok menipis</Badge>
-            ) : (
-              <Badge variant="default">Stok aman</Badge>
-            )}
-          </CardContent>
-        </Card>
+        <Link href="/stock" className="block group">
+          <Card
+            className={`hover-lift h-full ${
+              lowStockProducts.length > 0 ? "border-amber-300" : ""
+            }`}
+          >
+            <CardHeader className="pb-2">
+              <CardDescription className="flex items-center justify-between">
+                <span>Stok Menipis</span>
+                <AlertTriangle
+                  className={`h-4 w-4 ${
+                    lowStockProducts.length > 0 ? "text-amber-500" : "text-emerald-500"
+                  }`}
+                  aria-hidden="true"
+                />
+              </CardDescription>
+              <CardTitle
+                className={`text-2xl font-extrabold ${
+                  lowStockProducts.length > 0 ? "text-amber-700" : "text-emerald-700"
+                }`}
+              >
+                {lowStockProducts.length > 0
+                  ? `${lowStockProducts.length} Produk`
+                  : "Aman"}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-xs text-slate-500 truncate">
+                {lowStockProducts.length > 0
+                  ? `${lowStockProducts[0].name} (sisa ${lowStockProducts[0].stock} ${lowStockProducts[0].unit})`
+                  : "Semua stok di atas batas minimum"}
+              </p>
+            </CardContent>
+          </Card>
+        </Link>
       </div>
 
-      {/* Cashflow Chart & Low Stock */}
+      {/* Area Chart & Top Profitable Products */}
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Arus Kas 14 Hari Terakhir</CardTitle>
-            <CardDescription>Perbandingan pendapatan penjualan vs pengeluaran harian</CardDescription>
+            <CardTitle>Tren Penjualan</CardTitle>
+            <CardDescription>
+              Pantau ritme omzet harian dan identifikasi hari paling ramai
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="flex h-56 items-end gap-2 pt-4">
-              {cashflow.map((day) => {
-                const revHeight = Math.round((day.revenue / maxBarValue) * 100);
-                const expHeight = Math.round((day.expenses / maxBarValue) * 100);
-                return (
-                  <div
-                    key={day.date}
-                    className="group flex flex-1 flex-col items-center gap-1.5"
-                    title={`${day.label}: Omzet ${formatIDR(day.revenue)} | Biaya ${formatIDR(day.expenses)}`}
-                  >
-                    <div className="flex h-44 w-full items-end justify-center gap-0.5">
-                      <div
-                        className="w-1/2 max-w-[14px] rounded-t bg-emerald-500 transition-all group-hover:bg-emerald-600"
-                        style={{ height: `${Math.max(revHeight, day.revenue > 0 ? 4 : 0)}%` }}
-                      />
-                      <div
-                        className="w-1/2 max-w-[14px] rounded-t bg-rose-400 transition-all group-hover:bg-rose-500"
-                        style={{ height: `${Math.max(expHeight, day.expenses > 0 ? 4 : 0)}%` }}
-                      />
-                    </div>
-                    <span className="text-[10px] text-slate-400 truncate max-w-full">
-                      {day.label.split(" ")[0]}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="mt-4 flex items-center gap-4 text-xs text-slate-500">
-              <span className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-xs bg-emerald-500" /> Pendapatan
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-xs bg-rose-400" /> Pengeluaran
-              </span>
-            </div>
+            <DashboardAreaChart series7={series7} series30={series30} />
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <div>
-              <CardTitle>Peringatan Stok</CardTitle>
-              <CardDescription>Produk di bawah batas minimum</CardDescription>
+              <CardTitle>Paling Menguntungkan</CardTitle>
+              <CardDescription>Kontribusi laba kotor teratas</CardDescription>
             </div>
-            <Boxes className="h-4 w-4 text-amber-600" />
+            <ArrowUpRight className="h-4 w-4 text-emerald-500" aria-hidden="true" />
           </CardHeader>
-          <CardContent>
-            {lowStockProducts.length === 0 ? (
-              <div className="rounded-lg bg-emerald-50 p-4 text-center text-sm text-emerald-700">
-                Semua stok produk berada di atas batas minimum.
-              </div>
+          <CardContent className="space-y-3.5">
+            {topProducts.length === 0 ? (
+              <p className="py-8 text-center text-sm text-slate-500">
+                Belum ada data penjualan.
+              </p>
             ) : (
-              <div className="space-y-2.5">
-                {lowStockProducts.slice(0, 6).map((p) => (
-                  <div
-                    key={p.id}
-                    className="flex items-center justify-between rounded-lg border border-amber-100 bg-amber-50/50 px-3 py-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-slate-900">{p.name}</p>
-                      <p className="text-xs text-slate-500">Min: {p.min_stock} {p.unit}</p>
-                    </div>
-                    <Badge variant={p.stock === 0 ? "destructive" : "warning"}>
-                      <AlertTriangle className="mr-1 h-3 w-3" />
-                      {p.stock} {p.unit}
-                    </Badge>
+              topProducts.map((p) => (
+                <div key={p.productName} className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="truncate font-semibold text-slate-900">
+                      {p.productName}
+                    </span>
+                    <span className="shrink-0 tabular-nums font-bold text-emerald-700">
+                      {formatIDR(p.profit)}
+                    </span>
                   </div>
-                ))}
-                <Link
-                  href="/stock"
-                  className="block pt-1 text-center text-xs font-semibold text-emerald-600 hover:underline"
-                >
-                  Kelola Stok Sekarang →
-                </Link>
-              </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400"
+                      style={{ width: `${Math.max(6, (p.profit / maxProfit) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              ))
             )}
           </CardContent>
         </Card>
       </div>
 
-      {/* Recent Transactions */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
-            <CardTitle>Transaksi Terbaru</CardTitle>
-            <CardDescription>Riwayat penjualan terakhir di bisnis ini</CardDescription>
-          </div>
-          <Link href="/sales" className="text-xs font-semibold text-emerald-600 hover:underline">
-            Lihat Semua →
-          </Link>
-        </CardHeader>
-        <CardContent>
-          {recentSales.length === 0 ? (
-            <p className="py-6 text-center text-sm text-slate-500">
-              Belum ada transaksi tercatat. Mulai transaksi pertama Anda di Kasir POS.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs text-slate-500">
-                    <th className="pb-2.5 font-medium">Invoice</th>
-                    <th className="pb-2.5 font-medium">Waktu</th>
-                    <th className="pb-2.5 font-medium">Pelanggan</th>
-                    <th className="pb-2.5 font-medium">Metode</th>
-                    <th className="pb-2.5 font-medium text-right">Total</th>
-                    <th className="pb-2.5 font-medium text-right">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {recentSales.map((sale) => (
-                    <tr key={sale.id}>
-                      <td className="py-3 font-mono text-xs font-medium text-slate-900">
-                        {sale.invoice_number}
-                      </td>
-                      <td className="py-3 text-slate-600">{formatDateTimeID(sale.sold_at)}</td>
-                      <td className="py-3 text-slate-700">
-                        {sale.customers?.name ?? "Pelanggan Umum"}
-                      </td>
-                      <td className="py-3 uppercase text-xs font-medium text-slate-600">
-                        {sale.payment_method}
-                      </td>
-                      <td className="py-3 text-right font-semibold text-slate-900">
-                        {formatIDR(sale.total)}
-                      </td>
-                      <td className="py-3 text-right">
-                        <Badge variant={sale.status === "completed" ? "default" : "destructive"}>
-                          {sale.status === "completed" ? "Selesai" : "Dibatalkan"}
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      {/* Payment Breakdown & Recent Sales */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Wallet className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+              Metode Pembayaran
+            </CardTitle>
+            <CardDescription>Distribusi 30 hari terakhir</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2.5">
+            {paymentBreakdown.size === 0 ? (
+              <p className="py-6 text-center text-sm text-slate-500">Belum ada transaksi.</p>
+            ) : (
+              Array.from(paymentBreakdown.entries()).map(([method, v]) => (
+                <div
+                  key={method}
+                  className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-2.5 text-sm"
+                >
+                  <div>
+                    <span className="font-semibold text-slate-900">
+                      {PAYMENT_LABELS[method as keyof typeof PAYMENT_LABELS] ?? method}
+                    </span>
+                    <span className="ml-2 text-xs text-slate-500">({v.count})</span>
+                  </div>
+                  <span className="tabular-nums font-bold text-slate-900">
+                    {formatIDR(v.total)}
+                  </span>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle>Transaksi Terbaru</CardTitle>
+              <CardDescription>Riwayat penjualan terakhir di {business.name}</CardDescription>
             </div>
-          )}
-        </CardContent>
-      </Card>
+            <Link href="/sales" className="text-xs font-semibold text-emerald-600 hover:underline">
+              Lihat Semua →
+            </Link>
+          </CardHeader>
+          <CardContent>
+            {recentSales.length === 0 ? (
+              <p className="py-6 text-center text-sm text-slate-500">
+                Belum ada transaksi tercatat. Mulai transaksi pertama di Kasir.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[540px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-xs text-slate-500">
+                      <th className="px-2 pb-2.5 font-medium">Struk</th>
+                      <th className="px-2 pb-2.5 font-medium">Waktu</th>
+                      <th className="px-2 pb-2.5 font-medium">Pelanggan</th>
+                      <th className="px-2 pb-2.5 font-medium text-right">Total</th>
+                      <th className="px-2 pb-2.5 font-medium text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {recentSales.map((sale) => (
+                      <tr key={sale.id}>
+                        <td className="px-2 py-3 font-mono text-xs font-medium text-slate-900">
+                          {sale.invoice_number}
+                        </td>
+                        <td className="whitespace-nowrap px-2 py-3 text-xs text-slate-600">
+                          {formatDateTimeID(sale.sold_at, timeZone)}
+                        </td>
+                        <td className="px-2 py-3 text-slate-700">
+                          {sale.customers?.name ?? "Pelanggan Umum"}
+                        </td>
+                        <td className="whitespace-nowrap px-2 py-3 text-right tabular-nums font-bold text-slate-900">
+                          {formatIDR(sale.total)}
+                        </td>
+                        <td className="px-2 py-3 text-right">
+                          <Badge variant={sale.status === "completed" ? "default" : "destructive"}>
+                            {sale.status === "completed" ? "Selesai" : "Dibatalkan"}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
