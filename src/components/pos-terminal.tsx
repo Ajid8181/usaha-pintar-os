@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
+  Banknote,
   CheckCircle2,
   Loader2,
   MessageCircle,
@@ -16,6 +17,18 @@ import {
   ShoppingCart,
   Trash2,
 } from "lucide-react";
+import {
+  PAYMENT_LABELS,
+  appendCashNote,
+  buildWhatsAppReceiptUrl,
+  computeCashChange,
+  computeDiscountAmount,
+  computeTaxAmount,
+  getProductInitials,
+  getQuickCashAmounts,
+  type DiscountType,
+} from "@/lib/pos-calc";
+import { isValidIndonesianPhone, normalizeIndonesianPhone } from "@/lib/phone";
 import {
   DEFAULT_PAYMENT_SETTINGS,
   DEFAULT_RECEIPT_SETTINGS,
@@ -57,16 +70,12 @@ interface ReceiptSnapshot {
   items: Array<{ name: string; qty: number; price: number; subtotal: number }>;
   customerName: string;
   customerPhone: string;
+  discountAmount: number;
   taxAmount: number;
+  totalDue: number;
+  cashReceived: number | null;
+  changeAmount: number | null;
 }
-
-const PAYMENT_LABELS: Record<PaymentMethod, string> = {
-  cash: "Tunai",
-  qris: "QRIS",
-  transfer: "Transfer",
-  debit: "Kartu Debit",
-  credit: "Kartu Kredit",
-};
 
 function generateIdempotencyKey(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -93,20 +102,37 @@ export function PosTerminal({
   const router = useRouter();
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [search, setSearch] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("Semua");
   const [cart, setCart] = useState<CartItem[]>([]);
   const [customerId, setCustomerId] = useState<string>("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
-  const [discount, setDiscount] = useState("0");
+  const [discountType, setDiscountType] = useState<DiscountType>("fixed");
+  const [discountValue, setDiscountValue] = useState("0");
+  const [cashReceivedInput, setCashReceivedInput] = useState("");
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ReceiptSnapshot | null>(null);
 
+  // WhatsApp phone prompt for general customers without phone number
+  const [showWaPrompt, setShowWaPrompt] = useState(false);
+  const [waPhoneInput, setWaPhoneInput] = useState("");
+  const [waPhoneError, setWaPhoneError] = useState<string | null>(null);
+
   // Kept stable across retries/double-taps for the same cart checkout
   const idempotencyKeyRef = useRef<string>(generateIdempotencyKey());
 
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of products) {
+      if (p.is_active && p.category) set.add(p.category);
+    }
+    return ["Semua", ...Array.from(set).sort((a, b) => a.localeCompare(b, "id"))];
+  }, [products]);
+
   const filteredProducts = products.filter((p) => {
     if (!p.is_active) return false;
+    if (selectedCategory !== "Semua" && p.category !== selectedCategory) return false;
     const q = search.toLowerCase();
     return (
       p.name.toLowerCase().includes(q) ||
@@ -150,15 +176,35 @@ export function PosTerminal({
     (sum, item) => sum + Number(item.product.sell_price) * item.quantity,
     0
   );
-  const discountNum = Math.max(0, Number(discount) || 0);
-  const afterDiscount = Math.max(0, subtotal - discountNum);
-  const taxEstimate =
-    taxEnabled && taxPercent > 0 ? Math.round((afterDiscount * taxPercent) / 100) : 0;
-  const total = afterDiscount;
+  const discountAmount = computeDiscountAmount(
+    subtotal,
+    discountType,
+    Number(discountValue) || 0
+  );
+  const afterDiscount = Math.max(0, subtotal - discountAmount);
+  const taxAmount = computeTaxAmount(afterDiscount, taxEnabled, taxPercent);
+  const totalDue = afterDiscount + taxAmount;
+
+  const isCash = paymentMethod === "cash";
+  const cashReceivedNum = Number(cashReceivedInput) || 0;
+  const { change: cashChange, isShort: isCashShort, shortfall: cashShortfall } =
+    computeCashChange(totalDue, cashReceivedNum);
+  const quickCashOptions = getQuickCashAmounts(totalDue);
+
+  const canSubmit =
+    cart.length > 0 && !loading && (!isCash || (cashReceivedInput !== "" && !isCashShort));
 
   async function handleCheckout(e: React.FormEvent) {
     e.preventDefault();
     if (cart.length === 0 || loading) return;
+
+    if (isCash && cashReceivedNum < totalDue) {
+      setError(
+        `Uang diterima kurang ${formatIDR(totalDue - cashReceivedNum)} dari total bayar ${formatIDR(totalDue)}.`
+      );
+      return;
+    }
+
     setError(null);
     setLoading(true);
 
@@ -169,6 +215,9 @@ export function PosTerminal({
       subtotal: Number(item.product.sell_price) * item.quantity,
     }));
     const selectedCustomer = customers.find((c) => c.id === customerId);
+    const savedNotes = isCash
+      ? appendCashNote(notes, cashReceivedNum, cashChange)
+      : notes;
 
     try {
       const res = await fetch("/api/sales", {
@@ -177,8 +226,8 @@ export function PosTerminal({
         body: JSON.stringify({
           customer_id: customerId || null,
           payment_method: paymentMethod,
-          discount: discountNum,
-          notes,
+          discount: discountAmount,
+          notes: savedNotes,
           idempotency_key: idempotencyKeyRef.current,
           items: cart.map((item) => ({
             product_id: item.product.id,
@@ -187,7 +236,7 @@ export function PosTerminal({
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error ?? "Gagal memproses transaksi. Silakan coba lagi.");
         return;
@@ -206,42 +255,75 @@ export function PosTerminal({
         items: snapshotItems,
         customerName: selectedCustomer?.name ?? "Pelanggan Umum",
         customerPhone: selectedCustomer?.phone ?? "",
-        taxAmount: taxEstimate,
+        discountAmount,
+        taxAmount,
+        totalDue,
+        cashReceived: isCash ? cashReceivedNum : null,
+        changeAmount: isCash ? cashChange : null,
       });
+      setShowWaPrompt(false);
+      setWaPhoneInput("");
+      setWaPhoneError(null);
       setCart([]);
-      setDiscount("0");
+      setDiscountValue("0");
+      setCashReceivedInput("");
       setNotes("");
       idempotencyKeyRef.current = generateIdempotencyKey();
       router.refresh();
     } catch {
-      setError("Koneksi internet terganggu. Aman untuk tekan Bayar lagi tanpa takut terpotong dua kali.");
+      setError(
+        "Koneksi internet terganggu. Aman untuk tekan Bayar lagi tanpa takut terpotong dua kali."
+      );
     } finally {
       setLoading(false);
     }
   }
 
-  function buildWhatsAppReceiptUrl(r: ReceiptSnapshot): string {
-    const lines = [
-      `*STRUK ${businessName.toUpperCase()}*`,
-      `No: ${r.sale.invoice_number}`,
-      `Waktu: ${formatDateTimeID(r.sale.sold_at)}`,
-      `Bayar: ${PAYMENT_LABELS[r.sale.payment_method] ?? r.sale.payment_method}`,
-      "----------------------------",
-      ...r.items.map(
-        (it) => `${it.name} (${it.qty}x ${formatIDR(it.price)}) = ${formatIDR(it.subtotal)}`
-      ),
-      "----------------------------",
-      ...(Number(r.sale.discount) > 0 ? [`Diskon: -${formatIDR(r.sale.discount)}`] : []),
-      `*Total: ${formatIDR(r.sale.total)}*`,
-      "",
-      "Terima kasih sudah berbelanja!",
-    ];
-    const cleanPhone = r.customerPhone.replace(/[^0-9]/g, "");
-    const intlPhone = cleanPhone.startsWith("0")
-      ? `62${cleanPhone.slice(1)}`
-      : cleanPhone;
-    const text = encodeURIComponent(lines.join("\n"));
-    return intlPhone ? `https://wa.me/${intlPhone}?text=${text}` : `https://wa.me/?text=${text}`;
+  function openWhatsApp(r: ReceiptSnapshot, phoneOverride?: string) {
+    const phone = phoneOverride ?? r.customerPhone;
+    const url = buildWhatsAppReceiptUrl({
+      businessName,
+      invoiceNumber: r.sale.invoice_number,
+      soldAt: r.sale.sold_at,
+      timeZone: businessTimezone,
+      paymentMethod: r.sale.payment_method,
+      customerName: receiptSettings.show_customer ? r.customerName : undefined,
+      phone,
+      items: r.items,
+      subtotal: Number(r.sale.subtotal),
+      discount: r.discountAmount,
+      taxLabel,
+      taxAmount: r.taxAmount,
+      total: r.totalDue,
+      cashReceived: r.cashReceived,
+      changeAmount: r.changeAmount,
+      footerText: receiptSettings.footer_text,
+    });
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  function handleWhatsAppClick() {
+    if (!receipt) return;
+    if (receipt.customerPhone.trim()) {
+      openWhatsApp(receipt);
+    } else {
+      setWaPhoneError(null);
+      setShowWaPrompt(true);
+    }
+  }
+
+  function handleSendWaPrompt(e: React.FormEvent) {
+    e.preventDefault();
+    if (!receipt) return;
+    if (!waPhoneInput.trim() || !isValidIndonesianPhone(waPhoneInput)) {
+      setWaPhoneError("Masukkan nomor WhatsApp yang valid (contoh: 081234567890).");
+      return;
+    }
+    const normalized = normalizeIndonesianPhone(waPhoneInput);
+    openWhatsApp(receipt, normalized);
+    setShowWaPrompt(false);
+    setWaPhoneInput("");
+    setWaPhoneError(null);
   }
 
   return (
@@ -255,47 +337,143 @@ export function PosTerminal({
 
       {receipt && (
         <>
-          <div className="flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center sm:justify-between print:hidden">
-            <div className="flex items-start gap-3">
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" aria-hidden="true" />
-              <div>
-                <p className="font-semibold text-emerald-900">
-                  Penjualan Berhasil — {receipt.sale.invoice_number}
-                </p>
-                <p className="text-sm text-emerald-800">
-                  Total: {formatIDR(receipt.sale.total)} ·{" "}
-                  {PAYMENT_LABELS[receipt.sale.payment_method] ?? receipt.sale.payment_method}
-                </p>
+          {/* Enhanced Success Banner */}
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 sm:p-5 space-y-4 print:hidden">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex items-start gap-3">
+                <CheckCircle2
+                  className="mt-0.5 h-6 w-6 shrink-0 text-emerald-700"
+                  aria-hidden="true"
+                />
+                <div className="space-y-1">
+                  <p className="font-bold text-emerald-950">
+                    Penjualan Berhasil — {receipt.sale.invoice_number}
+                  </p>
+                  <p className="text-xs text-emerald-800">
+                    {formatDateTimeID(receipt.sale.sold_at, businessTimezone)} ·{" "}
+                    {PAYMENT_LABELS[receipt.sale.payment_method] ?? receipt.sale.payment_method} ·{" "}
+                    {receipt.customerName}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 bg-white"
+                  onClick={() => window.print()}
+                >
+                  <Printer className="h-4 w-4" />
+                  Cetak Struk
+                </Button>
+                <Button
+                  size="sm"
+                  className="h-9 bg-emerald-600 hover:bg-emerald-700"
+                  onClick={handleWhatsAppClick}
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  Kirim WhatsApp
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-9"
+                  onClick={() => setReceipt(null)}
+                >
+                  Tutup
+                </Button>
               </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9"
-                onClick={() => window.print()}
-              >
-                <Printer className="h-4 w-4" />
-                Cetak Struk
-              </Button>
-              <a
-                href={buildWhatsAppReceiptUrl(receipt)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-emerald-600 px-3 text-xs font-medium text-white hover:bg-emerald-700"
-              >
-                <MessageCircle className="h-4 w-4" />
-                Kirim WhatsApp
-              </a>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-9"
-                onClick={() => setReceipt(null)}
-              >
-                Tutup
-              </Button>
+
+            {/* Item Summary & Cash Change Highlight */}
+            <div className="grid gap-4 border-t border-emerald-200/80 pt-3 sm:grid-cols-2">
+              <div className="space-y-1 text-xs text-emerald-950">
+                <p className="font-semibold uppercase tracking-wide text-emerald-800">
+                  Rincian Barang
+                </p>
+                {receipt.items.map((it, idx) => (
+                  <div key={idx} className="flex justify-between gap-2">
+                    <span className="truncate">
+                      {it.name} ({it.qty}x)
+                    </span>
+                    <span className="shrink-0 font-medium">{formatIDR(it.subtotal)}</span>
+                  </div>
+                ))}
+                {receipt.discountAmount > 0 && (
+                  <div className="flex justify-between text-rose-700">
+                    <span>Diskon</span>
+                    <span>-{formatIDR(receipt.discountAmount)}</span>
+                  </div>
+                )}
+                {receipt.taxAmount > 0 && (
+                  <div className="flex justify-between">
+                    <span>
+                      {taxLabel} ({taxPercent}%)
+                    </span>
+                    <span>{formatIDR(receipt.taxAmount)}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-lg bg-white/80 p-3 border border-emerald-200 space-y-1 text-sm">
+                <div className="flex justify-between text-slate-700">
+                  <span>Total Bayar</span>
+                  <span className="font-bold text-slate-900">{formatIDR(receipt.totalDue)}</span>
+                </div>
+                {receipt.cashReceived !== null && (
+                  <>
+                    <div className="flex justify-between text-slate-700">
+                      <span>Uang Diterima</span>
+                      <span className="font-semibold">{formatIDR(receipt.cashReceived)}</span>
+                    </div>
+                    <div className="flex justify-between border-t border-emerald-100 pt-1.5 items-baseline">
+                      <span className="font-semibold text-emerald-900">Kembalian</span>
+                      <span className="text-2xl font-extrabold text-emerald-700">
+                        {formatIDR(receipt.changeAmount ?? 0)}
+                      </span>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
+
+            {showWaPrompt && (
+              <form
+                onSubmit={handleSendWaPrompt}
+                className="flex flex-col gap-2 rounded-lg border border-emerald-300 bg-white p-3 sm:flex-row sm:items-end"
+              >
+                <div className="flex-1 space-y-1">
+                  <Label htmlFor="pos-wa-phone" className="text-xs">
+                    Nomor WhatsApp Pembeli (Pelanggan Umum)
+                  </Label>
+                  <Input
+                    id="pos-wa-phone"
+                    type="tel"
+                    placeholder="081234567890"
+                    value={waPhoneInput}
+                    onChange={(e) => setWaPhoneInput(e.target.value)}
+                    autoFocus
+                  />
+                  {waPhoneError && (
+                    <p className="text-xs text-rose-600">{waPhoneError}</p>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <Button type="submit" size="sm" className="h-10">
+                    Buka WhatsApp
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-10"
+                    onClick={() => setShowWaPrompt(false)}
+                  >
+                    Batal
+                  </Button>
+                </div>
+              </form>
+            )}
           </div>
 
           {/* Printable Thermal Receipt (58mm / 80mm driven by Pengaturan Operasional) */}
@@ -322,7 +500,9 @@ export function PosTerminal({
               <p>{formatDateTimeID(receipt.sale.sold_at, businessTimezone)}</p>
               {receiptSettings.show_cashier && cashierName && <p>Kasir: {cashierName}</p>}
               {receiptSettings.show_customer && <p>Pelanggan: {receipt.customerName}</p>}
-              <p>Bayar: {PAYMENT_LABELS[receipt.sale.payment_method] ?? receipt.sale.payment_method}</p>
+              <p>
+                Bayar: {PAYMENT_LABELS[receipt.sale.payment_method] ?? receipt.sale.payment_method}
+              </p>
             </div>
             <div className="border-y border-dashed border-black py-2 space-y-1">
               {receipt.items.map((it, idx) => (
@@ -342,10 +522,10 @@ export function PosTerminal({
                 <span>Subtotal</span>
                 <span>{formatIDR(receipt.sale.subtotal)}</span>
               </div>
-              {Number(receipt.sale.discount) > 0 && (
+              {receipt.discountAmount > 0 && (
                 <div className="flex justify-between">
                   <span>Diskon</span>
-                  <span>-{formatIDR(receipt.sale.discount)}</span>
+                  <span>-{formatIDR(receipt.discountAmount)}</span>
                 </div>
               )}
               {receipt.taxAmount > 0 && (
@@ -358,8 +538,20 @@ export function PosTerminal({
               )}
               <div className="flex justify-between font-bold text-xs pt-1">
                 <span>TOTAL</span>
-                <span>{formatIDR(Number(receipt.sale.total) + receipt.taxAmount)}</span>
+                <span>{formatIDR(receipt.totalDue)}</span>
               </div>
+              {receipt.cashReceived !== null && (
+                <>
+                  <div className="flex justify-between pt-1">
+                    <span>Tunai</span>
+                    <span>{formatIDR(receipt.cashReceived)}</span>
+                  </div>
+                  <div className="flex justify-between font-bold">
+                    <span>Kembalian</span>
+                    <span>{formatIDR(receipt.changeAmount ?? 0)}</span>
+                  </div>
+                </>
+              )}
             </div>
             {(paymentSettings.bank_name || paymentSettings.account_number) && (
               <div className="mt-2 border-t border-dashed border-black pt-2 text-center text-[10px]">
@@ -379,7 +571,10 @@ export function PosTerminal({
         {/* Product Catalog */}
         <div className="space-y-4 lg:col-span-2">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+            <Search
+              className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+              aria-hidden="true"
+            />
             <Input
               aria-label="Cari produk atau kode barang"
               className="pl-9 bg-white h-11"
@@ -389,13 +584,40 @@ export function PosTerminal({
             />
           </div>
 
+          {/* Category Filter Chips */}
+          {categories.length > 1 && (
+            <div
+              className="flex gap-2 overflow-x-auto pb-1"
+              role="group"
+              aria-label="Filter kategori produk"
+            >
+              {categories.map((cat) => {
+                const active = selectedCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                      active
+                        ? "border-emerald-600 bg-emerald-600 text-white"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {filteredProducts.length === 0 ? (
             <Card>
               <CardContent className="py-12 text-center space-y-3">
                 <p className="text-sm text-slate-600">
                   {products.length === 0
                     ? "Belum ada produk di toko Anda. Tambahkan produk pertama agar bisa mulai berjualan."
-                    : "Tidak ada produk yang cocok dengan pencarian."}
+                    : "Tidak ada produk yang cocok dengan filter pencarian."}
                 </p>
                 {products.length === 0 && (
                   <Link
@@ -420,7 +642,7 @@ export function PosTerminal({
                     type="button"
                     disabled={outOfStock}
                     onClick={() => addToCart(product)}
-                    className={`flex min-h-[104px] flex-col justify-between rounded-xl border bg-white p-4 text-left shadow-xs transition hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${
+                    className={`flex min-h-[120px] flex-col justify-between rounded-xl border bg-white p-3.5 text-left shadow-xs transition hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${
                       outOfStock
                         ? "border-rose-200"
                         : lowStock
@@ -428,16 +650,36 @@ export function PosTerminal({
                         : "border-slate-200 hover:border-emerald-300"
                     }`}
                   >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="font-semibold text-slate-900 line-clamp-2">
-                          {product.name}
-                        </p>
-                        {inCart && <Badge variant="default">{inCart.quantity}x</Badge>}
+                    <div className="flex items-start gap-3">
+                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-slate-100 bg-emerald-50 flex items-center justify-center">
+                        {product.image_url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={product.image_url}
+                            alt={product.name}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <span className="text-sm font-bold text-emerald-700">
+                            {getProductInitials(product.name)}
+                          </span>
+                        )}
                       </div>
-                      <p className="mt-1 text-xs text-slate-500">{product.category}</p>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-1.5">
+                          <p className="font-semibold text-sm text-slate-900 line-clamp-2">
+                            {product.name}
+                          </p>
+                          {inCart && (
+                            <Badge variant="default" className="shrink-0">
+                              {inCart.quantity}x
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-xs text-slate-500">{product.category}</p>
+                      </div>
                     </div>
-                    <div className="mt-4 flex items-center justify-between gap-2">
+                    <div className="mt-3 flex items-center justify-between gap-2">
                       <span className="font-bold text-emerald-700">
                         {formatIDR(product.sell_price)}
                       </span>
@@ -487,7 +729,7 @@ export function PosTerminal({
                   Ketuk produk di sebelah kiri untuk memasukkannya ke keranjang.
                 </p>
               ) : (
-                <div className="max-h-64 space-y-2.5 overflow-y-auto pr-1">
+                <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
                   {cart.map((item) => (
                     <div
                       key={item.product.id}
@@ -552,33 +794,173 @@ export function PosTerminal({
                   </Select>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="space-y-1">
-                    <Label htmlFor="pos-payment">Cara Bayar</Label>
-                    <Select
-                      id="pos-payment"
-                      value={paymentMethod}
-                      onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                    >
-                      <option value="cash">Tunai</option>
-                      <option value="qris">QRIS</option>
-                      <option value="transfer">Transfer</option>
-                      <option value="debit">Kartu Debit</option>
-                      <option value="credit">Kartu Kredit</option>
-                    </Select>
+                {/* Payment Method */}
+                <div className="space-y-1">
+                  <Label htmlFor="pos-payment">Cara Bayar</Label>
+                  <Select
+                    id="pos-payment"
+                    value={paymentMethod}
+                    onChange={(e) => {
+                      const next = e.target.value as PaymentMethod;
+                      setPaymentMethod(next);
+                      setError(null);
+                    }}
+                  >
+                    <option value="cash">Tunai</option>
+                    <option value="qris">QRIS</option>
+                    <option value="transfer">Transfer</option>
+                    <option value="debit">Kartu Debit</option>
+                    <option value="credit">Kartu Kredit</option>
+                  </Select>
+                </div>
+
+                {/* Discount: Rp or % */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="pos-discount">Potongan / Diskon</Label>
+                    <div className="inline-flex rounded-md border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDiscountType("fixed");
+                          setDiscountValue("0");
+                        }}
+                        className={`rounded px-2 py-0.5 font-medium cursor-pointer ${
+                          discountType === "fixed"
+                            ? "bg-white text-emerald-700 shadow-xs"
+                            : "text-slate-600"
+                        }`}
+                      >
+                        Rp
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDiscountType("percent");
+                          setDiscountValue("0");
+                        }}
+                        className={`rounded px-2 py-0.5 font-medium cursor-pointer ${
+                          discountType === "percent"
+                            ? "bg-white text-emerald-700 shadow-xs"
+                            : "text-slate-600"
+                        }`}
+                      >
+                        %
+                      </button>
+                    </div>
                   </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="pos-discount">Potongan (Rp)</Label>
-                    <Input
-                      id="pos-discount"
-                      type="number"
-                      min={0}
-                      max={subtotal}
-                      value={discount}
-                      onChange={(e) => setDiscount(e.target.value)}
-                    />
+                  <Input
+                    id="pos-discount"
+                    type="number"
+                    min={0}
+                    max={discountType === "percent" ? 100 : subtotal}
+                    value={discountValue}
+                    onChange={(e) => setDiscountValue(e.target.value)}
+                  />
+                </div>
+
+                {/* Totals */}
+                <div className="space-y-1.5 border-t border-slate-200 pt-3 text-sm">
+                  <div className="flex justify-between text-slate-600">
+                    <span>Subtotal</span>
+                    <span>{formatIDR(subtotal)}</span>
+                  </div>
+                  {discountAmount > 0 && (
+                    <div className="flex justify-between text-rose-600">
+                      <span>
+                        Diskon{discountType === "percent" ? ` (${discountValue}%)` : ""}
+                      </span>
+                      <span>-{formatIDR(discountAmount)}</span>
+                    </div>
+                  )}
+                  {taxEnabled && taxPercent > 0 && (
+                    <div className="flex justify-between text-slate-600">
+                      <span>
+                        {taxLabel} ({taxPercent}%)
+                      </span>
+                      <span>{formatIDR(taxAmount)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-base font-bold text-slate-900 pt-1 border-t border-slate-100">
+                    <span>Total Bayar</span>
+                    <span className="text-emerald-700">{formatIDR(totalDue)}</span>
                   </div>
                 </div>
+
+                {/* Cash Received & Change */}
+                {isCash && cart.length > 0 && (
+                  <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="pos-cash" className="flex items-center gap-1.5">
+                        <Banknote className="h-3.5 w-3.5 text-emerald-600" />
+                        Uang Diterima (Rp)
+                      </Label>
+                      <Input
+                        id="pos-cash"
+                        type="number"
+                        min={0}
+                        placeholder={String(totalDue)}
+                        className="bg-white font-semibold"
+                        value={cashReceivedInput}
+                        onChange={(e) => {
+                          setCashReceivedInput(e.target.value);
+                          setError(null);
+                        }}
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {quickCashOptions.map((opt) => (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          onClick={() => {
+                            setCashReceivedInput(String(opt.amount));
+                            setError(null);
+                          }}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-emerald-400 hover:text-emerald-700 cursor-pointer"
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div
+                      className={`rounded-lg px-3 py-2 flex items-baseline justify-between ${
+                        cashReceivedInput === ""
+                          ? "bg-white border border-slate-200"
+                          : isCashShort
+                          ? "bg-rose-50 border border-rose-200"
+                          : "bg-emerald-50 border border-emerald-200"
+                      }`}
+                    >
+                      <span
+                        className={`text-xs font-semibold ${
+                          isCashShort && cashReceivedInput !== ""
+                            ? "text-rose-700"
+                            : "text-emerald-900"
+                        }`}
+                      >
+                        {cashReceivedInput !== "" && isCashShort ? "Kurang" : "Kembalian"}
+                      </span>
+                      <span
+                        className={`text-xl font-extrabold ${
+                          cashReceivedInput === ""
+                            ? "text-slate-400"
+                            : isCashShort
+                            ? "text-rose-600"
+                            : "text-emerald-700"
+                        }`}
+                      >
+                        {cashReceivedInput === ""
+                          ? "Rp0"
+                          : isCashShort
+                          ? formatIDR(cashShortfall)
+                          : formatIDR(cashChange)}
+                      </span>
+                    </div>
+                  </div>
+                )}
 
                 <div className="space-y-1">
                   <Label htmlFor="pos-notes">Catatan</Label>
@@ -591,29 +973,14 @@ export function PosTerminal({
                 </div>
               </div>
 
-              <div className="space-y-1.5 border-t border-slate-200 pt-3 text-sm">
-                <div className="flex justify-between text-slate-600">
-                  <span>Subtotal</span>
-                  <span>{formatIDR(subtotal)}</span>
-                </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>Potongan</span>
-                  <span>-{formatIDR(discountNum)}</span>
-                </div>
-                <div className="flex justify-between text-base font-bold text-slate-900">
-                  <span>Total Bayar</span>
-                  <span className="text-emerald-700">{formatIDR(total)}</span>
-                </div>
-              </div>
-
               <Button
                 type="submit"
                 className="w-full h-12 text-base"
                 size="lg"
-                disabled={cart.length === 0 || loading}
+                disabled={!canSubmit}
               >
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-                {loading ? "Menyimpan..." : `Bayar ${formatIDR(total)}`}
+                {loading ? "Menyimpan..." : `Bayar ${formatIDR(totalDue)}`}
               </Button>
             </form>
           </CardContent>
