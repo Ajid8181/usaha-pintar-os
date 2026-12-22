@@ -1,5 +1,9 @@
 import { getActiveBusinessContext } from "@/lib/business-context";
-import { aggregateExpensesByCategory, calculateProfitMetrics } from "@/lib/finance";
+import {
+  aggregateExpensesByCategory,
+  calculateProfitMetrics,
+  isInventoryPurchaseExpense,
+} from "@/lib/finance";
 import { createClient } from "@/lib/supabase/server";
 import { toISODateString } from "@/lib/utils";
 import { FinancialReportsView } from "@/components/financial-reports-view";
@@ -30,7 +34,7 @@ export default async function ReportsPage({
       .lte("sold_at", `${toDate}T23:59:59.999Z`),
     supabase
       .from("expenses")
-      .select("category, amount, expense_date")
+      .select("*")
       .eq("business_id", business.id)
       .gte("expense_date", fromDate)
       .lte("expense_date", toDate),
@@ -38,8 +42,12 @@ export default async function ReportsPage({
 
   const sales = (salesData ?? []) as Sale[];
   const expenses = (expensesData ?? []) as Expense[];
+  const operatingExpenses = expenses.filter((e) => !isInventoryPurchaseExpense(e));
+  const inventoryExpenses = expenses.filter((e) => isInventoryPurchaseExpense(e));
+
   const metrics = calculateProfitMetrics(sales, expenses);
-  const expenseBreakdown = aggregateExpensesByCategory(expenses);
+  const expenseBreakdown = aggregateExpensesByCategory(operatingExpenses);
+  const inventoryBreakdown = aggregateExpensesByCategory(inventoryExpenses);
 
   return (
     <FinancialReportsView
@@ -48,6 +56,7 @@ export default async function ReportsPage({
       toDate={toDate}
       metrics={metrics}
       expenseBreakdown={expenseBreakdown}
+      inventoryBreakdown={inventoryBreakdown}
     />
   );
 }

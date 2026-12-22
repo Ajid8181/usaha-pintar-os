@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Download, Edit2, Loader2, PackagePlus, Search, Trash2, Upload, X } from "lucide-react";
+import { AlertTriangle, Download, Edit2, Loader2, PackagePlus, Search, Trash2, Upload, X } from "lucide-react";
 import { buildCsvContent } from "@/lib/csv";
 import { formatIDR } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -436,14 +436,21 @@ export function ProductsManager({ initialProducts, canEdit }: ProductsManagerPro
                         <td className="py-3 text-right">
                           <Badge
                             variant={
-                              p.stock === 0
+                              p.stock <= 0
                                 ? "destructive"
                                 : p.stock <= p.min_stock
                                 ? "warning"
                                 : "default"
                             }
                           >
-                            {p.stock} {p.unit}
+                            {p.stock <= p.min_stock && (
+                              <AlertTriangle className="mr-1 h-3 w-3" aria-hidden="true" />
+                            )}
+                            {p.stock <= 0
+                              ? `0 ${p.unit} (Habis)`
+                              : p.stock <= p.min_stock
+                              ? `${p.stock} ${p.unit} (Menipis)`
+                              : `${p.stock} ${p.unit}`}
                           </Badge>
                         </td>
                         {canEdit && (

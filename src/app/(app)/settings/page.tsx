@@ -2,25 +2,92 @@ import { getActiveBusinessContext } from "@/lib/business-context";
 import { canManageBusiness, canManageMembers } from "@/lib/rbac";
 import { createClient } from "@/lib/supabase/server";
 import { SettingsManager } from "@/components/settings-manager";
-import type { BusinessMember } from "@/types/database";
+import type { BusinessMember, BusinessRole, Profile } from "@/types/database";
 
 export default async function SettingsPage() {
   const ctx = await getActiveBusinessContext({ requireBusiness: true });
   const supabase = await createClient();
+  const business = ctx.activeBusiness!;
 
-  const { data: members } = await supabase
+  // Use flat queries instead of nested join because business_members.user_id
+  // references auth.users(id), not public.profiles(id) directly.
+  const { data: memberRows, error: memberError } = await supabase
     .from("business_members")
-    .select("*, profiles(id, full_name, email, phone)")
-    .eq("business_id", ctx.activeBusiness!.id)
+    .select("id, business_id, user_id, role, invited_by, created_at")
+    .eq("business_id", business.id)
     .order("created_at", { ascending: true });
+
+  if (memberError) {
+    console.error("[settings] memberError:", memberError.message);
+  }
+
+  const userIds = Array.from(
+    new Set((memberRows ?? []).map((m) => m.user_id as string).filter(Boolean))
+  );
+
+  const { data: profileRows } =
+    userIds.length > 0
+      ? await supabase
+          .from("profiles")
+          .select("id, full_name, email, phone")
+          .in("id", userIds)
+      : { data: [] };
+
+  const profileMap = new Map(
+    ((profileRows ?? []) as Pick<Profile, "id" | "full_name" | "email" | "phone">[]).map((p) => [
+      p.id,
+      p,
+    ])
+  );
+
+  let members: BusinessMember[] = (memberRows ?? []).map((m) => ({
+    id: m.id as string,
+    business_id: m.business_id as string,
+    user_id: m.user_id as string,
+    role: m.role as BusinessRole,
+    invited_by: (m.invited_by as string | null) ?? null,
+    created_at: m.created_at as string,
+    profiles:
+      profileMap.get(m.user_id as string) ??
+      (m.user_id === ctx.user.id
+        ? {
+            id: ctx.user.id,
+            full_name: ctx.profile?.full_name || ctx.user.email,
+            email: ctx.user.email,
+            phone: ctx.profile?.phone ?? "",
+          }
+        : null),
+  }));
+
+  // Guarantee the current user (including Owner) is always visible
+  if (!members.some((m) => m.user_id === ctx.user.id) && ctx.role) {
+    members = [
+      {
+        id: `self-${ctx.user.id}`,
+        business_id: business.id,
+        user_id: ctx.user.id,
+        role: ctx.role,
+        invited_by: null,
+        created_at: business.created_at,
+        profiles: {
+          id: ctx.user.id,
+          full_name: ctx.profile?.full_name || ctx.user.email,
+          email: ctx.user.email,
+          phone: ctx.profile?.phone ?? "",
+        },
+      },
+      ...members,
+    ];
+  }
 
   return (
     <SettingsManager
       profile={ctx.profile}
+      currentUserId={ctx.user.id}
       userEmail={ctx.user.email}
-      business={ctx.activeBusiness!}
+      business={business}
       role={ctx.role!}
-      initialMembers={(members ?? []) as BusinessMember[]}
+      initialMembers={members}
       canManageBusiness={canManageBusiness(ctx.role)}
       canManageMembers={canManageMembers(ctx.role)}
     />

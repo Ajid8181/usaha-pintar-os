@@ -189,27 +189,27 @@ export function StockManager({
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[720px] text-left text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 text-xs text-slate-500">
-                    <th className="pb-3 font-medium">Waktu</th>
-                    <th className="pb-3 font-medium">Produk</th>
-                    <th className="pb-3 font-medium">Tipe</th>
-                    <th className="pb-3 font-medium text-right">Perubahan</th>
-                    <th className="pb-3 font-medium text-right">Stok Akhir</th>
-                    <th className="pb-3 font-medium">Catatan</th>
+                  <tr className="border-b border-slate-200 text-xs text-slate-600">
+                    <th className="whitespace-nowrap px-3 pb-3 font-medium">Waktu</th>
+                    <th className="whitespace-nowrap px-3 pb-3 font-medium">Produk</th>
+                    <th className="whitespace-nowrap px-3 pb-3 font-medium">Tipe</th>
+                    <th className="whitespace-nowrap px-3 pb-3 font-medium text-right">Perubahan</th>
+                    <th className="whitespace-nowrap px-3 pb-3 font-medium text-right">Stok Akhir</th>
+                    <th className="min-w-[200px] px-3 pb-3 font-medium">Catatan</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {initialMovements.map((m) => (
                     <tr key={m.id}>
-                      <td className="py-3 text-xs text-slate-500">
+                      <td className="whitespace-nowrap px-3 py-3 text-xs text-slate-500">
                         {formatDateTimeID(m.created_at)}
                       </td>
-                      <td className="py-3 font-medium text-slate-900">
+                      <td className="px-3 py-3 font-medium text-slate-900">
                         {m.products?.name ?? "Produk terhapus"}
                       </td>
-                      <td className="py-3">
+                      <td className="whitespace-nowrap px-3 py-3">
                         <Badge
                           variant={
                             m.type === "in"
@@ -225,16 +225,18 @@ export function StockManager({
                         </Badge>
                       </td>
                       <td
-                        className={`py-3 text-right font-semibold ${
+                        className={`whitespace-nowrap px-3 py-3 text-right font-semibold ${
                           m.quantity >= 0 ? "text-emerald-700" : "text-rose-600"
                         }`}
                       >
                         {m.quantity > 0 ? `+${m.quantity}` : m.quantity}
                       </td>
-                      <td className="py-3 text-right font-medium text-slate-900">
+                      <td className="whitespace-nowrap px-3 py-3 text-right font-medium text-slate-900">
                         {m.new_stock} {m.products?.unit ?? ""}
                       </td>
-                      <td className="py-3 text-slate-600">{m.note || "-"}</td>
+                      <td className="min-w-[200px] px-3 py-3 text-slate-600 break-words">
+                        {m.note || "-"}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

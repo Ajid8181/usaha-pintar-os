@@ -7,9 +7,9 @@ export async function GET() {
   const ctx = await requireApiBusinessContext();
   if ("error" in ctx) return ctx.error;
 
-  const { data, error } = await ctx.supabase
+  const { data: memberRows, error } = await ctx.supabase
     .from("business_members")
-    .select("*, profiles(id, full_name, email, phone)")
+    .select("id, business_id, user_id, role, invited_by, created_at")
     .eq("business_id", ctx.businessId)
     .order("created_at", { ascending: true });
 
@@ -17,7 +17,27 @@ export async function GET() {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ members: data ?? [] });
+  const userIds = Array.from(
+    new Set((memberRows ?? []).map((m) => m.user_id as string).filter(Boolean))
+  );
+  const { data: profileRows } =
+    userIds.length > 0
+      ? await ctx.supabase
+          .from("profiles")
+          .select("id, full_name, email, phone")
+          .in("id", userIds)
+      : { data: [] };
+
+  const profileMap = new Map(
+    (profileRows ?? []).map((p) => [p.id as string, p])
+  );
+
+  const members = (memberRows ?? []).map((m) => ({
+    ...m,
+    profiles: profileMap.get(m.user_id as string) ?? null,
+  }));
+
+  return NextResponse.json({ members });
 }
 
 export async function POST(request: Request) {

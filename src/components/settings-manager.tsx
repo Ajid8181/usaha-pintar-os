@@ -15,6 +15,7 @@ import type { Business, BusinessMember, BusinessRole, Profile } from "@/types/da
 
 interface SettingsManagerProps {
   profile: Profile | null;
+  currentUserId: string;
   userEmail: string;
   business: Business;
   role: BusinessRole;
@@ -25,6 +26,7 @@ interface SettingsManagerProps {
 
 export function SettingsManager({
   profile,
+  currentUserId,
   userEmail,
   business,
   role,
@@ -338,47 +340,53 @@ export function SettingsManager({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {members.map((m) => (
-                  <tr key={m.id}>
-                    <td className="py-3 font-medium text-slate-900">
-                      {m.profiles?.full_name || "Pengguna"}
-                    </td>
-                    <td className="py-3 text-slate-600">{m.profiles?.email || "-"}</td>
-                    <td className="py-3">
-                      {canManageMembers && m.role !== "owner" ? (
-                        <Select
-                          className="h-8 w-36 text-xs"
-                          value={m.role}
-                          onChange={(e) => handleRoleChange(m.id, e.target.value)}
-                        >
-                          {ASSIGNABLE_ROLES.map((r) => (
-                            <option key={r} value={r}>
-                              {ROLE_LABELS[r]}
-                            </option>
-                          ))}
-                        </Select>
-                      ) : (
-                        <Badge variant={m.role === "owner" ? "default" : "secondary"}>
-                          {ROLE_LABELS[m.role]}
-                        </Badge>
-                      )}
-                    </td>
-                    {canManageMembers && (
-                      <td className="py-3 text-right">
-                        {m.role !== "owner" && (
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveMember(m.id)}
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                            title="Keluarkan anggota"
+                {members.map((m) => {
+                  const isSelf = m.user_id === currentUserId;
+                  return (
+                    <tr key={m.id}>
+                      <td className="py-3 font-medium text-slate-900">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span>{m.profiles?.full_name || (isSelf ? userEmail : "Pengguna")}</span>
+                          {isSelf && <Badge variant="info">Anda</Badge>}
+                        </div>
+                      </td>
+                      <td className="py-3 text-slate-600">{m.profiles?.email || (isSelf ? userEmail : "-")}</td>
+                      <td className="py-3">
+                        {canManageMembers && m.role !== "owner" ? (
+                          <Select
+                            className="h-8 w-36 text-xs"
+                            value={m.role}
+                            onChange={(e) => handleRoleChange(m.id, e.target.value)}
                           >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                            {ASSIGNABLE_ROLES.map((r) => (
+                              <option key={r} value={r}>
+                                {ROLE_LABELS[r]}
+                              </option>
+                            ))}
+                          </Select>
+                        ) : (
+                          <Badge variant={m.role === "owner" ? "default" : "secondary"}>
+                            {ROLE_LABELS[m.role]}
+                          </Badge>
                         )}
                       </td>
-                    )}
-                  </tr>
-                ))}
+                      {canManageMembers && (
+                        <td className="py-3 text-right">
+                          {m.role !== "owner" && !isSelf && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveMember(m.id)}
+                              className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                              title="Keluarkan anggota"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

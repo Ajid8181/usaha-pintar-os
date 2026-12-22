@@ -1,52 +1,69 @@
+import Link from "next/link";
 import { getActiveBusinessContext } from "@/lib/business-context";
 import {
   aggregateExpensesByCategory,
   aggregateProductPerformance,
+  allocateSaleDiscountsToItems,
   calculateProfitMetrics,
+  isInventoryPurchaseExpense,
 } from "@/lib/finance";
 import { createClient } from "@/lib/supabase/server";
-import { formatIDR } from "@/lib/utils";
+import { formatIDR, toISODateString } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Expense, Sale, SaleItem } from "@/types/database";
 
-export default async function AnalyticsPage() {
+export default async function AnalyticsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string; to?: string }>;
+}) {
   const ctx = await getActiveBusinessContext({ requireBusiness: true });
   const business = ctx.activeBusiness!;
   const supabase = await createClient();
 
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-  const sinceIso = thirtyDaysAgo.toISOString();
-  const sinceDate = sinceIso.slice(0, 10);
+  const params = await searchParams;
+  const now = new Date();
+  const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+  const fromDate = params.from ?? toISODateString(firstOfMonth);
+  const toDate = params.to ?? toISODateString(now);
 
   const [{ data: salesData }, { data: saleItemsData }, { data: expensesData }] =
     await Promise.all([
       supabase
         .from("sales")
-        .select("id, status, subtotal, discount, total, total_cost, profit, payment_method")
+        .select("id, status, subtotal, discount, total, total_cost, profit, payment_method, sold_at")
         .eq("business_id", business.id)
-        .gte("sold_at", sinceIso),
+        .gte("sold_at", `${fromDate}T00:00:00.000Z`)
+        .lte("sold_at", `${toDate}T23:59:59.999Z`),
       supabase
         .from("sale_items")
-        .select("product_name, quantity, subtotal, unit_cost, profit, sales!inner(status, sold_at)")
-        .eq("business_id", business.id)
-        .eq("sales.status", "completed")
-        .gte("sales.sold_at", sinceIso),
+        .select("sale_id, product_name, quantity, unit_price, unit_cost, subtotal, profit")
+        .eq("business_id", business.id),
       supabase
         .from("expenses")
-        .select("category, amount")
+        .select("*")
         .eq("business_id", business.id)
-        .gte("expense_date", sinceDate),
+        .gte("expense_date", fromDate)
+        .lte("expense_date", toDate),
     ]);
 
   const sales = (salesData ?? []) as Sale[];
-  const saleItems = (saleItemsData ?? []) as unknown as SaleItem[];
+  const rawSaleItems = (saleItemsData ?? []) as unknown as SaleItem[];
   const expenses = (expensesData ?? []) as Expense[];
 
+  const operatingExpenses = expenses.filter((e) => !isInventoryPurchaseExpense(e));
   const metrics = calculateProfitMetrics(sales, expenses);
-  const topProducts = aggregateProductPerformance(saleItems);
-  const expenseCategories = aggregateExpensesByCategory(expenses);
+
+  // Filter to completed sales in period & allocate sale-level discount proportionally
+  const reconciledItems = allocateSaleDiscountsToItems(rawSaleItems, sales);
+  const topProducts = aggregateProductPerformance(reconciledItems);
+  const expenseCategories = aggregateExpensesByCategory(operatingExpenses);
+
+  const totalProdRevenue = topProducts.reduce((sum, p) => sum + p.revenue, 0);
+  const totalProdCost = topProducts.reduce((sum, p) => sum + p.cost, 0);
+  const totalProdProfit = topProducts.reduce((sum, p) => sum + p.profit, 0);
 
   const paymentBreakdown = new Map<string, { count: number; total: number }>();
   for (const s of sales) {
@@ -59,11 +76,19 @@ export default async function AnalyticsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Analisis Keuntungan</h1>
-        <p className="text-sm text-slate-500">
-          Evaluasi margin produk, metode pembayaran, dan struktur biaya 30 hari terakhir
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Analisis Keuntungan</h1>
+          <p className="text-sm text-slate-600">
+            Periode <strong>{fromDate}</strong> s/d <strong>{toDate}</strong> · Menggunakan harga & modal historis saat transaksi
+          </p>
+        </div>
+        <Link
+          href={`/reports?from=${fromDate}&to=${toDate}`}
+          className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+        >
+          Lihat Laporan Periode Sama →
+        </Link>
       </div>
 
       {/* Margin Summary */}
@@ -92,7 +117,7 @@ export default async function AnalyticsPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-slate-500">
-            Setelah dikurangi beban operasional {formatIDR(metrics.totalExpenses)}
+            Setelah beban operasional {formatIDR(metrics.totalExpenses)} (pembelian stok dipisah di arus kas)
           </CardContent>
         </Card>
 
@@ -113,37 +138,46 @@ export default async function AnalyticsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Produk Paling Menguntungkan</CardTitle>
-          <CardDescription>Urutan kontribusi laba kotor tertinggi (30 hari terakhir)</CardDescription>
+          <CardDescription>
+            Omzet bersih per produk sudah dikurangi alokasi diskon proporsional. Modal (HPP) diambil dari snapshot saat transaksi.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {topProducts.length === 0 ? (
             <p className="py-8 text-center text-sm text-slate-500">
-              Belum ada data penjualan produk dalam 30 hari terakhir.
+              Belum ada data penjualan produk pada periode {fromDate} s/d {toDate}.
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[640px] text-left text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 text-xs text-slate-500">
-                    <th className="pb-3 font-medium">Produk</th>
-                    <th className="pb-3 font-medium text-right">Terjual</th>
-                    <th className="pb-3 font-medium text-right">Omzet</th>
-                    <th className="pb-3 font-medium text-right">HPP</th>
-                    <th className="pb-3 font-medium text-right">Laba Kotor</th>
-                    <th className="pb-3 font-medium text-right">Margin</th>
+                  <tr className="border-b border-slate-200 text-xs text-slate-600">
+                    <th className="px-2 pb-3 font-medium">Produk</th>
+                    <th className="px-2 pb-3 font-medium text-right">Terjual</th>
+                    <th className="px-2 pb-3 font-medium text-right">Omzet Bersih</th>
+                    <th className="px-2 pb-3 font-medium text-right">HPP</th>
+                    <th className="px-2 pb-3 font-medium text-right">Laba Kotor</th>
+                    <th className="px-2 pb-3 font-medium text-right">Margin</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {topProducts.map((p) => (
                     <tr key={p.productName}>
-                      <td className="py-3 font-medium text-slate-900">{p.productName}</td>
-                      <td className="py-3 text-right text-slate-700">{p.quantitySold}</td>
-                      <td className="py-3 text-right text-slate-700">{formatIDR(p.revenue)}</td>
-                      <td className="py-3 text-right text-slate-500">{formatIDR(p.cost)}</td>
-                      <td className="py-3 text-right font-semibold text-emerald-700">
+                      <td className="px-2 py-3 font-medium text-slate-900">{p.productName}</td>
+                      <td className="px-2 py-3 text-right text-slate-700">{p.quantitySold}</td>
+                      <td className="px-2 py-3 text-right text-slate-700">
+                        {formatIDR(p.revenue)}
+                        {p.discountAllocated > 0 && (
+                          <span className="block text-[11px] text-slate-500">
+                            (diskon -{formatIDR(p.discountAllocated)})
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-2 py-3 text-right text-slate-600">{formatIDR(p.cost)}</td>
+                      <td className="px-2 py-3 text-right font-semibold text-emerald-700">
                         {formatIDR(p.profit)}
                       </td>
-                      <td className="py-3 text-right">
+                      <td className="px-2 py-3 text-right">
                         <Badge variant={p.marginPct >= 20 ? "default" : "warning"}>
                           {p.marginPct.toFixed(1)}%
                         </Badge>
@@ -151,13 +185,31 @@ export default async function AnalyticsPage() {
                     </tr>
                   ))}
                 </tbody>
+                <tfoot>
+                  <tr className="border-t-2 border-slate-200 bg-slate-50 font-semibold text-slate-900">
+                    <td className="px-2 py-3">Total (Rekonsiliasi Laporan)</td>
+                    <td className="px-2 py-3 text-right">
+                      {topProducts.reduce((s, p) => s + p.quantitySold, 0)}
+                    </td>
+                    <td className="px-2 py-3 text-right">{formatIDR(totalProdRevenue)}</td>
+                    <td className="px-2 py-3 text-right">{formatIDR(totalProdCost)}</td>
+                    <td className="px-2 py-3 text-right text-emerald-700">
+                      {formatIDR(totalProdProfit)}
+                    </td>
+                    <td className="px-2 py-3 text-right">
+                      {totalProdRevenue > 0
+                        ? `${((totalProdProfit / totalProdRevenue) * 100).toFixed(1)}%`
+                        : "0.0%"}
+                    </td>
+                  </tr>
+                </tfoot>
               </table>
             </div>
           )}
         </CardContent>
       </Card>
 
-      {/* Payment Methods & Expense Categories */}
+      {/* Payment Methods & Operating Expense Categories */}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
@@ -187,11 +239,14 @@ export default async function AnalyticsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Distribusi Pengeluaran</CardTitle>
+            <CardTitle>Distribusi Beban Operasional</CardTitle>
+            <CardDescription>Tidak termasuk pembelian persediaan/stok</CardDescription>
           </CardHeader>
           <CardContent>
             {expenseCategories.length === 0 ? (
-              <p className="py-6 text-center text-sm text-slate-500">Belum ada pengeluaran.</p>
+              <p className="py-6 text-center text-sm text-slate-500">
+                Belum ada beban operasional pada periode ini.
+              </p>
             ) : (
               <div className="space-y-3">
                 {expenseCategories.map((c) => (

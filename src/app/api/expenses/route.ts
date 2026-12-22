@@ -33,9 +33,26 @@ export async function POST(request: Request) {
     );
   }
 
-  const { data, error } = await ctx.supabase
+  const payload = {
+    business_id: ctx.businessId,
+    category: parsed.data.category,
+    description: parsed.data.description,
+    amount: parsed.data.amount,
+    payment_method: parsed.data.payment_method,
+    expense_date: parsed.data.expense_date,
+    is_inventory_purchase: parsed.data.is_inventory_purchase,
+    created_by: ctx.user.id,
+  };
+
+  let { data, error } = await ctx.supabase
     .from("expenses")
-    .insert({
+    .insert(payload)
+    .select()
+    .single();
+
+  // Fallback if SQL migration adding is_inventory_purchase has not been executed yet
+  if (error && error.message.toLowerCase().includes("is_inventory_purchase")) {
+    const legacyPayload = {
       business_id: ctx.businessId,
       category: parsed.data.category,
       description: parsed.data.description,
@@ -43,9 +60,15 @@ export async function POST(request: Request) {
       payment_method: parsed.data.payment_method,
       expense_date: parsed.data.expense_date,
       created_by: ctx.user.id,
-    })
-    .select()
-    .single();
+    };
+    const retry = await ctx.supabase
+      .from("expenses")
+      .insert(legacyPayload)
+      .select()
+      .single();
+    data = retry.data;
+    error = retry.error;
+  }
 
   if (error || !data) {
     return NextResponse.json(

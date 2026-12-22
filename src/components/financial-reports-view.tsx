@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Download, Filter, Printer } from "lucide-react";
 import { buildCsvContent } from "@/lib/csv";
@@ -17,6 +18,7 @@ interface FinancialReportsViewProps {
   toDate: string;
   metrics: ProfitMetrics;
   expenseBreakdown: ExpenseCategoryBreakdown[];
+  inventoryBreakdown: ExpenseCategoryBreakdown[];
 }
 
 export function FinancialReportsView({
@@ -25,6 +27,7 @@ export function FinancialReportsView({
   toDate,
   metrics,
   expenseBreakdown,
+  inventoryBreakdown,
 }: FinancialReportsViewProps) {
   const router = useRouter();
   const [from, setFrom] = useState(fromDate);
@@ -41,17 +44,22 @@ export function FinancialReportsView({
       ["Periode", `${fromDate} s/d ${toDate}`],
       ["Catatan", "Estimasi perhitungan berdasarkan data yang dicatat — bukan nasihat pajak resmi."],
       [""],
-      ["Pos Keuangan", "Nilai (IDR)"],
+      ["Pos Keuangan (Laba / Rugi)", "Nilai (IDR)"],
       ["Penjualan Kotor", metrics.grossRevenue],
       ["Potongan / Diskon", -metrics.totalDiscounts],
       ["Uang Masuk Bersih", metrics.netRevenue],
-      ["Modal Barang Terjual", -metrics.totalCogs],
+      ["Modal Barang Terjual (HPP)", -metrics.totalCogs],
       ["Untung Kotor", metrics.grossProfit],
-      ["Total Biaya Operasional", -metrics.totalExpenses],
+      ["Total Beban Operasional", -metrics.totalExpenses],
       ["Untung Bersih", metrics.netProfit],
       [""],
-      ["Rincian Biaya Operasional", "Nilai (IDR)"],
+      ["Rincian Beban Operasional", "Nilai (IDR)"],
       ...expenseBreakdown.map((e) => [e.category, e.amount]),
+      [""],
+      ["Arus Kas — Pembelian Persediaan / Stok (Tidak Masuk Laba/Rugi)", "Nilai (IDR)"],
+      ...inventoryBreakdown.map((e) => [e.category, e.amount]),
+      ["Total Pembelian Persediaan / Stok", metrics.totalInventoryPurchases],
+      ["Total Kas Keluar (Operasional + Pembelian Stok)", metrics.totalCashOut],
     ];
 
     const csvContent = buildCsvContent(rows);
@@ -70,10 +78,16 @@ export function FinancialReportsView({
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Laporan Keuangan</h1>
           <p className="text-sm text-slate-600">
-            Ringkasan uang masuk, modal barang, biaya, dan untung bersih usaha Anda.
+            Ringkasan uang masuk, modal barang, beban operasional, dan untung bersih usaha Anda.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/analytics?from=${fromDate}&to=${toDate}`}
+            className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Lihat Analisis Produk
+          </Link>
           <Button variant="outline" onClick={() => window.print()}>
             <Printer className="h-4 w-4" />
             Simpan / Cetak PDF
@@ -138,7 +152,7 @@ export function FinancialReportsView({
               <span>{formatIDR(metrics.netRevenue)}</span>
             </div>
             <div className="flex justify-between py-3">
-              <span className="text-slate-700">Modal Barang Terjual</span>
+              <span className="text-slate-700">Modal Barang Terjual (HPP)</span>
               <span className="text-rose-600">-{formatIDR(metrics.totalCogs)}</span>
             </div>
             <div className="flex justify-between bg-emerald-50/70 px-3 py-3 font-semibold text-emerald-900">
@@ -147,9 +161,9 @@ export function FinancialReportsView({
             </div>
 
             <div className="py-3">
-              <p className="mb-2 font-medium text-slate-800">Rincian Biaya Operasional:</p>
+              <p className="mb-2 font-medium text-slate-800">Rincian Beban Operasional:</p>
               {expenseBreakdown.length === 0 ? (
-                <p className="text-xs text-slate-500">Tidak ada pengeluaran pada periode ini.</p>
+                <p className="text-xs text-slate-500">Tidak ada beban operasional pada periode ini.</p>
               ) : (
                 <div className="space-y-1.5 pl-3">
                   {expenseBreakdown.map((item) => (
@@ -165,7 +179,7 @@ export function FinancialReportsView({
             </div>
 
             <div className="flex justify-between py-3 font-medium">
-              <span className="text-slate-700">Total Biaya Operasional</span>
+              <span className="text-slate-700">Total Beban Operasional</span>
               <span className="text-rose-600">-{formatIDR(metrics.totalExpenses)}</span>
             </div>
 
@@ -178,6 +192,31 @@ export function FinancialReportsView({
             >
               <span>Untung Bersih ({metrics.netMarginPct.toFixed(1)}%)</span>
               <span>{formatIDR(metrics.netProfit)}</span>
+            </div>
+          </div>
+
+          {/* Separate Cashflow note for Inventory Purchases */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm space-y-2">
+            <div className="flex items-center justify-between font-semibold text-slate-900">
+              <span>Arus Kas — Pembelian Persediaan / Stok</span>
+              <span className="text-slate-700">{formatIDR(metrics.totalInventoryPurchases)}</span>
+            </div>
+            <p className="text-xs text-slate-600">
+              Pembelian stok / bahan baku tidak mengurangi Untung Bersih agar tidak terhitung dua kali dengan Modal Barang Terjual (HPP).
+            </p>
+            {inventoryBreakdown.length > 0 && (
+              <div className="space-y-1 pt-1 text-xs text-slate-600">
+                {inventoryBreakdown.map((item) => (
+                  <div key={item.category} className="flex justify-between">
+                    <span>{item.category}</span>
+                    <span>{formatIDR(item.amount)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="flex justify-between border-t border-slate-200 pt-2 text-xs font-semibold text-slate-800">
+              <span>Total Uang Keluar (Operasional + Pembelian Stok)</span>
+              <span>{formatIDR(metrics.totalCashOut)}</span>
             </div>
           </div>
 

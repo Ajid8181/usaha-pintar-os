@@ -65,6 +65,7 @@ export const expenseSchema = z.object({
   amount: z.coerce.number().positive("Nominal pengeluaran harus lebih dari 0"),
   payment_method: z.enum(["cash", "transfer", "qris", "debit", "credit"]).default("cash"),
   expense_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD"),
+  is_inventory_purchase: z.boolean().optional().default(false),
 });
 
 export const profileSchema = z.object({

@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   CheckCircle2,
   Loader2,
   MessageCircle,
@@ -354,13 +355,20 @@ export function PosTerminal({
               {filteredProducts.map((product) => {
                 const inCart = cart.find((c) => c.product.id === product.id);
                 const outOfStock = product.stock <= 0;
+                const lowStock = !outOfStock && product.stock <= product.min_stock;
                 return (
                   <button
                     key={product.id}
                     type="button"
                     disabled={outOfStock}
                     onClick={() => addToCart(product)}
-                    className="flex min-h-[104px] flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 text-left shadow-xs transition hover:border-emerald-300 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                    className={`flex min-h-[104px] flex-col justify-between rounded-xl border bg-white p-4 text-left shadow-xs transition hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${
+                      outOfStock
+                        ? "border-rose-200"
+                        : lowStock
+                        ? "border-amber-300 hover:border-amber-400"
+                        : "border-slate-200 hover:border-emerald-300"
+                    }`}
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
@@ -371,12 +379,23 @@ export function PosTerminal({
                       </div>
                       <p className="mt-1 text-xs text-slate-500">{product.category}</p>
                     </div>
-                    <div className="mt-4 flex items-center justify-between">
+                    <div className="mt-4 flex items-center justify-between gap-2">
                       <span className="font-bold text-emerald-700">
                         {formatIDR(product.sell_price)}
                       </span>
-                      <Badge variant={outOfStock ? "destructive" : "secondary"}>
-                        Stok: {product.stock}
+                      <Badge
+                        variant={
+                          outOfStock ? "destructive" : lowStock ? "warning" : "secondary"
+                        }
+                      >
+                        {(outOfStock || lowStock) && (
+                          <AlertTriangle className="mr-1 h-3 w-3" aria-hidden="true" />
+                        )}
+                        {outOfStock
+                          ? "Habis"
+                          : lowStock
+                          ? `Stok: ${product.stock} (Menipis)`
+                          : `Stok: ${product.stock}`}
                       </Badge>
                     </div>
                   </button>

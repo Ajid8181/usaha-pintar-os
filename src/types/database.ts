@@ -127,6 +127,7 @@ export interface Expense {
   amount: number;
   payment_method: PaymentMethod;
   expense_date: string;
+  is_inventory_purchase?: boolean;
   created_by: string | null;
   created_at: string;
   updated_at: string;

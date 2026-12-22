@@ -44,7 +44,7 @@ export default async function DashboardPage() {
       .order("sold_at", { ascending: false }),
     supabase
       .from("expenses")
-      .select("id, category, amount, expense_date")
+      .select("*")
       .eq("business_id", business.id)
       .gte("expense_date", sinceDate)
       .order("expense_date", { ascending: false }),
