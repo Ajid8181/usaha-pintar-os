@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { toUserErrorMessage } from "@/lib/error-messages";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import type {
   Business,
@@ -40,7 +41,11 @@ const loadBusinessContext = cache(
 
     const [{ data: profileData, error: profileError }, { data: memberRows, error: memberError }] =
       await Promise.all([
-        supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+        supabase
+          .from("profiles")
+          .select("id, full_name, email, phone, avatar_url, created_at, updated_at")
+          .eq("id", user.id)
+          .maybeSingle(),
         supabase
           .from("business_members")
           .select("business_id, role")
@@ -52,10 +57,46 @@ const loadBusinessContext = cache(
       console.error("[business-context] profileError:", profileError.message);
     }
 
+    let profile = (profileData as Profile | null) ?? null;
+
+    // Auto-create missing profile row silently for legacy users
+    if (!profile && !profileError) {
+      const metaName =
+        typeof user.user_metadata?.full_name === "string"
+          ? user.user_metadata.full_name.trim()
+          : "";
+      const defaultName = metaName || (user.email ? user.email.split("@")[0] : "Pengguna");
+      const metaPhone =
+        typeof user.user_metadata?.phone === "string" ? user.user_metadata.phone.trim() : "";
+
+      const { data: createdProfile, error: upsertError } = await supabase
+        .from("profiles")
+        .upsert(
+          {
+            id: user.id,
+            full_name: defaultName,
+            email: user.email ?? "",
+            phone: metaPhone,
+          },
+          { onConflict: "id" }
+        )
+        .select("id, full_name, email, phone, avatar_url, created_at, updated_at")
+        .maybeSingle();
+
+      if (upsertError) {
+        console.error("[business-context] auto-create profile failed:", upsertError.message);
+      } else {
+        profile = (createdProfile as Profile | null) ?? null;
+      }
+    }
+
     if (memberError) {
-      console.error("[business-context] memberError:", memberError.message);
+      const friendly = toUserErrorMessage(
+        memberError,
+        "Gagal memuat keanggotaan usaha Anda. Silakan coba lagi."
+      );
       if (requireBusiness) {
-        redirect(`/onboarding?error=${encodeURIComponent(`Gagal memuat keanggotaan bisnis: ${memberError.message}`)}`);
+        redirect(`/onboarding?error=${encodeURIComponent(friendly)}`);
       }
     }
 
@@ -66,9 +107,12 @@ const loadBusinessContext = cache(
         : { data: [], error: null };
 
     if (businessError) {
-      console.error("[business-context] businessError:", businessError.message);
+      const friendly = toUserErrorMessage(
+        businessError,
+        "Gagal memuat data usaha Anda. Silakan coba lagi."
+      );
       if (requireBusiness) {
-        redirect(`/onboarding?error=${encodeURIComponent(`Gagal memuat data bisnis: ${businessError.message}`)}`);
+        redirect(`/onboarding?error=${encodeURIComponent(friendly)}`);
       }
     }
 
@@ -89,13 +133,13 @@ const loadBusinessContext = cache(
       .filter((m): m is BusinessMembershipWithBusiness => m !== null);
 
     if (requireBusiness && (memberRows?.length ?? 0) > 0 && memberships.length === 0) {
-      console.error("[business-context] memberships found in business_members but businesses query returned empty", {
+      console.error("[business-context] memberships exist but businesses returned empty", {
         userId: user.id,
         businessIds,
       });
       redirect(
         `/onboarding?error=${encodeURIComponent(
-          "Bisnis ditemukan di akun Anda tetapi data bisnis tidak dapat dibaca (periksa RLS policy tabel businesses di Supabase)."
+          "Usaha ditemukan di akun Anda tetapi datanya belum bisa dibaca. Silakan coba lagi sebentar."
         )}`
       );
     }
@@ -118,7 +162,7 @@ const loadBusinessContext = cache(
         id: user.id,
         email: user.email ?? "",
       },
-      profile: (profileData as Profile | null) ?? null,
+      profile,
       memberships,
       activeBusiness: activeMembership?.businesses ?? null,
       role: activeMembership?.role ?? null,

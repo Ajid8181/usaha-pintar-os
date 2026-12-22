@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireApiBusinessContext } from "@/lib/api-auth";
 import { recordAuditLog } from "@/lib/audit";
+import { toUserErrorMessage } from "@/lib/error-messages";
 import { isUuid } from "@/lib/security";
 
 const roleUpdateSchema = z.object({
@@ -38,11 +39,11 @@ export async function PATCH(
     .eq("business_id", ctx.businessId)
     .neq("role", "owner")
     .select()
-    .single();
+    .maybeSingle();
 
   if (error || !data) {
     return NextResponse.json(
-      { error: error?.message ?? "Gagal mengubah role anggota" },
+      { error: toUserErrorMessage(error, "Gagal mengubah peran anggota.") },
       { status: 400 }
     );
   }
@@ -79,7 +80,10 @@ export async function DELETE(
     .neq("role", "owner");
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json(
+      { error: toUserErrorMessage(error, "Gagal mengeluarkan anggota.") },
+      { status: 400 }
+    );
   }
 
   await recordAuditLog(ctx.supabase, {

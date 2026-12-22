@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireApiBusinessContext } from "@/lib/api-auth";
 import { recordAuditLog } from "@/lib/audit";
+import { toUserErrorMessage } from "@/lib/error-messages";
 import { isUuid } from "@/lib/security";
 
 export async function DELETE(
@@ -22,7 +23,10 @@ export async function DELETE(
     .eq("business_id", ctx.businessId);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json(
+      { error: toUserErrorMessage(error, "Gagal menghapus pengeluaran.") },
+      { status: 400 }
+    );
   }
 
   await recordAuditLog(ctx.supabase, {

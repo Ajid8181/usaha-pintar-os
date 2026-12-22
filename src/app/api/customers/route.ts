@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireApiBusinessContext } from "@/lib/api-auth";
+import { toUserErrorMessage } from "@/lib/error-messages";
 import { customerSchema } from "@/lib/validators";
 
 export async function GET() {
@@ -13,7 +14,10 @@ export async function GET() {
     .order("created_at", { ascending: false });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json(
+      { error: toUserErrorMessage(error, "Gagal memuat data pelanggan.") },
+      { status: 500 }
+    );
   }
 
   return NextResponse.json({ customers: data ?? [] });
@@ -43,11 +47,11 @@ export async function POST(request: Request) {
       notes: parsed.data.notes,
     })
     .select()
-    .single();
+    .maybeSingle();
 
   if (error || !data) {
     return NextResponse.json(
-      { error: error?.message ?? "Gagal menambahkan pelanggan" },
+      { error: toUserErrorMessage(error, "Gagal menambahkan pelanggan.") },
       { status: 400 }
     );
   }

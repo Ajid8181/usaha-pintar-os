@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireApiBusinessContext } from "@/lib/api-auth";
 import { recordAuditLog } from "@/lib/audit";
+import { toUserErrorMessage } from "@/lib/error-messages";
 import { inviteMemberSchema } from "@/lib/validators";
 
 export async function GET() {
@@ -14,7 +15,10 @@ export async function GET() {
     .order("created_at", { ascending: true });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json(
+      { error: toUserErrorMessage(error, "Gagal memuat daftar anggota tim.") },
+      { status: 500 }
+    );
   }
 
   const userIds = Array.from(
@@ -60,7 +64,10 @@ export async function POST(request: Request) {
   });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json(
+      { error: toUserErrorMessage(error, "Gagal menambahkan anggota tim.") },
+      { status: 400 }
+    );
   }
 
   await recordAuditLog(ctx.supabase, {
