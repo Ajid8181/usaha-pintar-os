@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DEFAULT_PAGE_SIZE, TablePagination } from "@/components/ui/table-pagination";
 import type { Sale } from "@/types/database";
 
 interface SaleItemRow {
@@ -58,6 +59,7 @@ export function SalesHistory({
 }: SalesHistoryProps) {
   const router = useRouter();
   const [sales, setSales] = useState<Sale[]>(initialSales);
+  const [page, setPage] = useState(1);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [voidingId, setVoidingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -180,6 +182,12 @@ export function SalesHistory({
   }
 
   const parsedCash = selectedSale ? parseCashNote(selectedSale.notes) : null;
+  const totalPages = Math.max(1, Math.ceil(sales.length / DEFAULT_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedSales = sales.slice(
+    (safePage - 1) * DEFAULT_PAGE_SIZE,
+    safePage * DEFAULT_PAGE_SIZE
+  );
 
   return (
     <div className="space-y-6">
@@ -210,22 +218,23 @@ export function SalesHistory({
               Belum ada transaksi penjualan tercatat.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs text-slate-600">
-                    <th className="px-2 pb-3 font-medium">No. Struk</th>
-                    <th className="px-2 pb-3 font-medium">Waktu</th>
-                    <th className="px-2 pb-3 font-medium">Pelanggan</th>
-                    <th className="px-2 pb-3 font-medium">Bayar</th>
-                    <th className="px-2 pb-3 font-medium text-right">Total</th>
-                    <th className="px-2 pb-3 font-medium text-right">Untung Kotor</th>
-                    <th className="px-2 pb-3 font-medium text-right">Status</th>
-                    {canVoid && <th className="px-2 pb-3 font-medium text-right">Aksi</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {sales.map((sale) => (
+            <>
+              <div className="max-h-[65vh] overflow-auto rounded-lg border border-slate-200">
+                <table className="w-full min-w-[720px] text-left text-sm">
+                  <thead className="sticky-thead">
+                    <tr className="text-xs text-slate-600">
+                      <th className="px-3 py-2.5 font-medium whitespace-nowrap">No. Struk</th>
+                      <th className="px-3 py-2.5 font-medium whitespace-nowrap">Waktu</th>
+                      <th className="px-3 py-2.5 font-medium whitespace-nowrap">Pelanggan</th>
+                      <th className="px-3 py-2.5 font-medium whitespace-nowrap">Bayar</th>
+                      <th className="px-3 py-2.5 font-medium text-right whitespace-nowrap">Total</th>
+                      <th className="px-3 py-2.5 font-medium text-right whitespace-nowrap">Untung Kotor</th>
+                      <th className="px-3 py-2.5 font-medium text-right whitespace-nowrap">Status</th>
+                      {canVoid && <th className="px-3 py-2.5 font-medium text-right whitespace-nowrap">Aksi</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {paginatedSales.map((sale) => (
                     <tr
                       key={sale.id}
                       onClick={() => openReceiptDetail(sale)}
@@ -298,9 +307,15 @@ export function SalesHistory({
                       )}
                     </tr>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                  </tbody>
+                </table>
+              </div>
+              <TablePagination
+                totalItems={sales.length}
+                currentPage={safePage}
+                onPageChange={setPage}
+              />
+            </>
           )}
         </CardContent>
       </Card>

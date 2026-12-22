@@ -45,14 +45,15 @@
 }
 
 html {
-  overflow-x: hidden;
+  overflow-x: clip;
+  scroll-behavior: smooth;
 }
 
 body {
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-jakarta), "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-  overflow-x: hidden;
+  overflow-x: clip;
   min-height: 100vh;
 }
 
@@ -145,6 +146,33 @@ body {
 }
 [data-theme="dark"] .brand-logo-light {
   display: none;
+}
+
+/* Sticky navbar & table header opaque theme surfaces */
+.landing-nav {
+  background-color: rgba(255, 255, 255, 0.88);
+}
+
+[data-theme="dark"] .landing-nav {
+  background-color: rgba(4, 18, 13, 0.86);
+  border-color: rgba(52, 211, 153, 0.16) !important;
+}
+
+.sticky-thead th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: #f8fafc;
+  box-shadow: inset 0 -1px 0 #e2e8f0;
+}
+
+[data-theme="dark"] .sticky-thead th {
+  background-color: #092018;
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 /* Harmonized Dark Mode Surface Mapping (keeps every existing page crisp & WCAG AA) */

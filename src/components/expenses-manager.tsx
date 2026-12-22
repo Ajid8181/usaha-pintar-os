@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { DEFAULT_PAGE_SIZE, TablePagination } from "@/components/ui/table-pagination";
 import type { Expense, PaymentMethod } from "@/types/database";
 
 interface ExpensesManagerProps {
@@ -32,6 +33,7 @@ const EXPENSE_CATEGORIES = [
 export function ExpensesManager({ initialExpenses, canManage }: ExpensesManagerProps) {
   const router = useRouter();
   const [expenses, setExpenses] = useState<Expense[]>(initialExpenses);
+  const [page, setPage] = useState(1);
   const [expenseType, setExpenseType] = useState<"operating" | "inventory">("inventory");
   const [category, setCategory] = useState(EXPENSE_CATEGORIES[0]);
   const [description, setDescription] = useState("");
@@ -47,6 +49,13 @@ export function ExpensesManager({ initialExpenses, canManage }: ExpensesManagerP
   const inventoryTotal = expenses
     .filter((e) => isInventoryPurchaseExpense(e))
     .reduce((sum, e) => sum + Number(e.amount), 0);
+
+  const totalPages = Math.max(1, Math.ceil(expenses.length / DEFAULT_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedExpenses = expenses.slice(
+    (safePage - 1) * DEFAULT_PAGE_SIZE,
+    safePage * DEFAULT_PAGE_SIZE
+  );
 
   function handleCategoryChange(nextCategory: string) {
     setCategory(nextCategory);
@@ -286,21 +295,22 @@ export function ExpensesManager({ initialExpenses, canManage }: ExpensesManagerP
               Belum ada catatan pengeluaran.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[680px] text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs text-slate-600">
-                    <th className="px-3 pb-3 font-medium">Tanggal</th>
-                    <th className="px-3 pb-3 font-medium">Kategori</th>
-                    <th className="px-3 pb-3 font-medium">Jenis</th>
-                    <th className="px-3 pb-3 font-medium">Keterangan</th>
-                    <th className="px-3 pb-3 font-medium">Metode</th>
-                    <th className="px-3 pb-3 font-medium text-right">Nominal</th>
-                    {canManage && <th className="px-3 pb-3 font-medium text-right">Aksi</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {expenses.map((exp) => {
+            <>
+              <div className="max-h-[65vh] overflow-auto rounded-lg border border-slate-200">
+                <table className="w-full min-w-[680px] text-left text-sm">
+                  <thead className="sticky-thead">
+                    <tr className="text-xs text-slate-600">
+                      <th className="px-3 py-2.5 font-medium whitespace-nowrap">Tanggal</th>
+                      <th className="px-3 py-2.5 font-medium whitespace-nowrap">Kategori</th>
+                      <th className="px-3 py-2.5 font-medium whitespace-nowrap">Jenis</th>
+                      <th className="px-3 py-2.5 font-medium whitespace-nowrap">Keterangan</th>
+                      <th className="px-3 py-2.5 font-medium whitespace-nowrap">Metode</th>
+                      <th className="px-3 py-2.5 font-medium text-right whitespace-nowrap">Nominal</th>
+                      {canManage && <th className="px-3 py-2.5 font-medium text-right whitespace-nowrap">Aksi</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {paginatedExpenses.map((exp) => {
                     const isInv = isInventoryPurchaseExpense(exp);
                     return (
                       <tr key={exp.id}>
@@ -338,9 +348,15 @@ export function ExpensesManager({ initialExpenses, canManage }: ExpensesManagerP
                       </tr>
                     );
                   })}
-                </tbody>
-              </table>
-            </div>
+                  </tbody>
+                </table>
+              </div>
+              <TablePagination
+                totalItems={expenses.length}
+                currentPage={safePage}
+                onPageChange={setPage}
+              />
+            </>
           )}
         </CardContent>
       </Card>

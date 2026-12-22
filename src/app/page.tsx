@@ -120,12 +120,12 @@ export default function LandingPage() {
       />
 
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="flex items-center">
+      <header className="sticky top-0 z-50 border-b border-slate-200 landing-nav backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:px-6">
+          <Link href="/" className="flex shrink-0 items-center">
             <BrandLogo
-              className="h-8 w-auto object-contain"
-              sizes="(max-width: 640px) 130px, 160px"
+              className="h-7 w-auto object-contain sm:h-8"
+              sizes="(max-width: 640px) 120px, 160px"
               priority
             />
           </Link>
@@ -136,19 +136,19 @@ export default function LandingPage() {
             <a href="#faq" className="hover:text-emerald-700">FAQ</a>
           </nav>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             <Link
               href="/login"
-              className="inline-flex h-10 items-center rounded-lg px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+              className="inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100 sm:h-10 sm:px-3.5 sm:text-sm"
             >
               Masuk
             </Link>
             <Link
               href="/register"
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-sm font-medium text-white shadow-sm hover:bg-emerald-700"
+              className="inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-emerald-600 px-3 text-xs font-medium text-white shadow-sm hover:bg-emerald-700 sm:h-10 sm:gap-1.5 sm:px-4 sm:text-sm"
             >
               Daftar Gratis
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              <ArrowRight className="hidden h-4 w-4 sm:block" aria-hidden="true" />
             </Link>
           </div>
         </div>
@@ -221,7 +221,7 @@ export default function LandingPage() {
         </section>
 
         {/* Features */}
-        <section id="fitur" className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+        <section id="fitur" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6">
           <div className="mx-auto max-w-2xl text-center">
             <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">
               Semua Kebutuhan Usaha Kecil dalam Satu Aplikasi
@@ -250,7 +250,7 @@ export default function LandingPage() {
         </section>
 
         {/* How it works */}
-        <section id="cara-kerja" className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+        <section id="cara-kerja" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6">
           <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-10">
             <div className="mx-auto max-w-2xl text-center">
               <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">
@@ -300,7 +300,7 @@ export default function LandingPage() {
         </section>
 
         {/* FAQ */}
-        <section id="faq" className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
+        <section id="faq" className="mx-auto max-w-4xl scroll-mt-20 px-4 py-12 sm:px-6">
           <h2 className="text-center text-2xl font-bold text-slate-900 sm:text-3xl">
             Pertanyaan yang Sering Ditanyakan
           </h2>

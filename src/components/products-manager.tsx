@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DEFAULT_PAGE_SIZE, TablePagination } from "@/components/ui/table-pagination";
 import type { Product } from "@/types/database";
 
 interface ProductsManagerProps {
@@ -32,6 +33,7 @@ export function ProductsManager({ initialProducts, canEdit }: ProductsManagerPro
   const router = useRouter();
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
@@ -106,6 +108,13 @@ export function ProductsManager({ initialProducts, canEdit }: ProductsManagerPro
       p.category.toLowerCase().includes(q)
     );
   });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / DEFAULT_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedProducts = filtered.slice(
+    (safePage - 1) * DEFAULT_PAGE_SIZE,
+    safePage * DEFAULT_PAGE_SIZE
+  );
 
   function openCreate() {
     setEditingId(null);
@@ -386,7 +395,10 @@ export function ProductsManager({ initialProducts, canEdit }: ProductsManagerPro
               className="pl-9"
               placeholder="Cari nama produk, SKU, atau kategori..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
             />
           </div>
         </CardHeader>
@@ -398,42 +410,43 @@ export function ProductsManager({ initialProducts, canEdit }: ProductsManagerPro
                 : "Tidak ada produk yang cocok dengan pencarian."}
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs text-slate-500">
-                    <th className="pb-3 font-medium">Produk</th>
-                    <th className="pb-3 font-medium">Kategori</th>
-                    <th className="pb-3 font-medium text-right">Modal</th>
-                    <th className="pb-3 font-medium text-right">Harga Jual</th>
-                    <th className="pb-3 font-medium text-right">Margin</th>
-                    <th className="pb-3 font-medium text-right">Stok</th>
-                    {canEdit && <th className="pb-3 font-medium text-right">Aksi</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filtered.map((p) => {
+            <>
+              <div className="max-h-[65vh] overflow-auto rounded-lg border border-slate-200">
+                <table className="w-full min-w-[680px] text-left text-sm">
+                  <thead className="sticky-thead">
+                    <tr className="text-xs text-slate-600">
+                      <th className="px-3 py-2.5 font-medium whitespace-nowrap">Produk</th>
+                      <th className="px-3 py-2.5 font-medium whitespace-nowrap">Kategori</th>
+                      <th className="px-3 py-2.5 font-medium text-right whitespace-nowrap">Modal</th>
+                      <th className="px-3 py-2.5 font-medium text-right whitespace-nowrap">Harga Jual</th>
+                      <th className="px-3 py-2.5 font-medium text-right whitespace-nowrap">Margin</th>
+                      <th className="px-3 py-2.5 font-medium text-right whitespace-nowrap">Stok</th>
+                      {canEdit && <th className="px-3 py-2.5 font-medium text-right whitespace-nowrap">Aksi</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {paginatedProducts.map((p) => {
                     const margin =
                       p.sell_price > 0
                         ? ((p.sell_price - p.cost_price) / p.sell_price) * 100
                         : 0;
                     return (
                       <tr key={p.id}>
-                        <td className="py-3">
+                        <td className="px-3 py-3">
                           <p className="font-medium text-slate-900">{p.name}</p>
                           {p.sku && <p className="font-mono text-xs text-slate-400">{p.sku}</p>}
                         </td>
-                        <td className="py-3">
+                        <td className="px-3 py-3">
                           <Badge variant="secondary">{p.category}</Badge>
                         </td>
-                        <td className="py-3 text-right text-slate-600">{formatIDR(p.cost_price)}</td>
-                        <td className="py-3 text-right font-semibold text-slate-900">
+                        <td className="whitespace-nowrap px-3 py-3 text-right text-slate-600">{formatIDR(p.cost_price)}</td>
+                        <td className="whitespace-nowrap px-3 py-3 text-right font-semibold text-slate-900">
                           {formatIDR(p.sell_price)}
                         </td>
-                        <td className="py-3 text-right text-emerald-700 font-medium">
+                        <td className="whitespace-nowrap px-3 py-3 text-right text-emerald-700 font-medium">
                           {margin.toFixed(1)}%
                         </td>
-                        <td className="py-3 text-right">
+                        <td className="whitespace-nowrap px-3 py-3 text-right">
                           <Badge
                             variant={
                               p.stock <= 0
@@ -454,7 +467,7 @@ export function ProductsManager({ initialProducts, canEdit }: ProductsManagerPro
                           </Badge>
                         </td>
                         {canEdit && (
-                          <td className="py-3 text-right">
+                          <td className="px-3 py-3 text-right">
                             <div className="inline-flex items-center gap-1">
                               <button
                                 type="button"
@@ -478,9 +491,15 @@ export function ProductsManager({ initialProducts, canEdit }: ProductsManagerPro
                       </tr>
                     );
                   })}
-                </tbody>
-              </table>
-            </div>
+                  </tbody>
+                </table>
+              </div>
+              <TablePagination
+                totalItems={filtered.length}
+                currentPage={safePage}
+                onPageChange={setPage}
+              />
+            </>
           )}
         </CardContent>
       </Card>

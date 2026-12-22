@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { DEFAULT_PAGE_SIZE, TablePagination } from "@/components/ui/table-pagination";
 import type { Product, StockMovement } from "@/types/database";
 
 interface StockManagerProps {
@@ -39,6 +40,14 @@ export function StockManager({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+
+  const totalPages = Math.max(1, Math.ceil(initialMovements.length / DEFAULT_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedMovements = initialMovements.slice(
+    (safePage - 1) * DEFAULT_PAGE_SIZE,
+    safePage * DEFAULT_PAGE_SIZE
+  );
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -78,15 +87,27 @@ export function StockManager({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Stok Barang</h1>
-        <p className="text-sm text-slate-600">
-          Catat barang masuk, rusak, atau hasil hitung ulang agar stok selalu sesuai kenyataan.
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Stok Barang</h1>
+          <p className="text-sm text-slate-600">
+            Catat barang masuk, rusak, atau hasil hitung ulang agar stok selalu sesuai kenyataan.
+          </p>
+        </div>
+        {canAdjust && products.length > 0 && (
+          <a
+            href="#stock-adjust-form"
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 lg:hidden"
+          >
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            Sesuaikan Stok
+          </a>
+        )}
       </div>
 
+      <div className={canAdjust && products.length > 0 ? "grid gap-6 lg:grid-cols-12 lg:items-start" : ""}>
       {canAdjust && products.length > 0 && (
-        <Card>
+        <Card id="stock-adjust-form" className="scroll-mt-20 lg:col-span-4 lg:sticky lg:top-20">
           <CardHeader>
             <CardTitle>Penyesuaian Stok Produk</CardTitle>
             <CardDescription>
@@ -94,19 +115,19 @@ export function StockManager({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <form onSubmit={handleSubmit} className="grid gap-4">
               {error && (
-                <div className="sm:col-span-2 lg:col-span-5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
                   {error}
                 </div>
               )}
               {success && (
-                <div className="sm:col-span-2 lg:col-span-5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
                   {success}
                 </div>
               )}
 
-              <div className="space-y-1.5 lg:col-span-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="s-prod">Produk</Label>
                 <Select
                   id="s-prod"
@@ -158,8 +179,8 @@ export function StockManager({
                 />
               </div>
 
-              <div className="sm:col-span-2 lg:col-span-5 flex justify-end">
-                <Button type="submit" disabled={loading}>
+              <div className="flex justify-end">
+                <Button type="submit" disabled={loading} className="w-full sm:w-auto">
                   {loading ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : type === "in" ? (
@@ -177,7 +198,7 @@ export function StockManager({
         </Card>
       )}
 
-      <Card>
+      <Card className={canAdjust && products.length > 0 ? "lg:col-span-8 min-w-0" : "min-w-0"}>
         <CardHeader>
           <CardTitle>Riwayat Pergerakan Stok</CardTitle>
           <CardDescription>100 aktivitas keluar-masuk stok terbaru</CardDescription>
@@ -188,20 +209,21 @@ export function StockManager({
               Belum ada riwayat pergerakan stok.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs text-slate-600">
-                    <th className="whitespace-nowrap px-3 pb-3 font-medium">Waktu</th>
-                    <th className="whitespace-nowrap px-3 pb-3 font-medium">Produk</th>
-                    <th className="whitespace-nowrap px-3 pb-3 font-medium">Tipe</th>
-                    <th className="whitespace-nowrap px-3 pb-3 font-medium text-right">Perubahan</th>
-                    <th className="whitespace-nowrap px-3 pb-3 font-medium text-right">Stok Akhir</th>
-                    <th className="min-w-[200px] px-3 pb-3 font-medium">Catatan</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {initialMovements.map((m) => (
+            <>
+              <div className="max-h-[65vh] overflow-auto rounded-lg border border-slate-200">
+                <table className="w-full min-w-[720px] text-left text-sm">
+                  <thead className="sticky-thead">
+                    <tr className="text-xs text-slate-600">
+                      <th className="whitespace-nowrap px-3 py-2.5 font-medium">Waktu</th>
+                      <th className="whitespace-nowrap px-3 py-2.5 font-medium">Produk</th>
+                      <th className="whitespace-nowrap px-3 py-2.5 font-medium">Tipe</th>
+                      <th className="whitespace-nowrap px-3 py-2.5 font-medium text-right">Perubahan</th>
+                      <th className="whitespace-nowrap px-3 py-2.5 font-medium text-right">Stok Akhir</th>
+                      <th className="min-w-[200px] px-3 py-2.5 font-medium">Catatan</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {paginatedMovements.map((m) => (
                     <tr key={m.id}>
                       <td className="whitespace-nowrap px-3 py-3 text-xs text-slate-500">
                         {formatDateTimeID(m.created_at)}
@@ -239,12 +261,19 @@ export function StockManager({
                       </td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                  </tbody>
+                </table>
+              </div>
+              <TablePagination
+                totalItems={initialMovements.length}
+                currentPage={safePage}
+                onPageChange={setPage}
+              />
+            </>
           )}
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }

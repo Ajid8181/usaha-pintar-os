@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DEFAULT_PAGE_SIZE, TablePagination } from "@/components/ui/table-pagination";
 import type { Customer } from "@/types/database";
 
 interface CustomersManagerProps {
@@ -23,6 +24,7 @@ export function CustomersManager({
   const router = useRouter();
   const [customers, setCustomers] = useState<Customer[]>(initialCustomers);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -38,6 +40,13 @@ export function CustomersManager({
       c.email.toLowerCase().includes(q)
     );
   });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / DEFAULT_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedCustomers = filtered.slice(
+    (safePage - 1) * DEFAULT_PAGE_SIZE,
+    safePage * DEFAULT_PAGE_SIZE
+  );
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -165,7 +174,10 @@ export function CustomersManager({
               className="pl-9"
               placeholder="Cari nama, telepon, atau email..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
             />
           </div>
         </CardHeader>
@@ -175,41 +187,48 @@ export function CustomersManager({
               Belum ada data pelanggan.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs text-slate-500">
-                    <th className="pb-3 font-medium">Nama</th>
-                    <th className="pb-3 font-medium">Telepon</th>
-                    <th className="pb-3 font-medium">Email</th>
-                    <th className="pb-3 font-medium">Alamat</th>
-                    {canDelete && <th className="pb-3 font-medium text-right">Aksi</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filtered.map((c) => (
-                    <tr key={c.id}>
-                      <td className="py-3 font-medium text-slate-900">{c.name}</td>
-                      <td className="py-3 text-slate-600">{c.phone || "-"}</td>
-                      <td className="py-3 text-slate-600">{c.email || "-"}</td>
-                      <td className="py-3 text-slate-600">{c.address || "-"}</td>
-                      {canDelete && (
-                        <td className="py-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(c.id, c.name)}
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                            title="Hapus pelanggan"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </td>
-                      )}
+            <>
+              <div className="max-h-[65vh] overflow-auto rounded-lg border border-slate-200">
+                <table className="w-full min-w-[640px] text-left text-sm">
+                  <thead className="sticky-thead">
+                    <tr className="text-xs text-slate-600">
+                      <th className="px-3 py-2.5 font-medium whitespace-nowrap">Nama</th>
+                      <th className="px-3 py-2.5 font-medium whitespace-nowrap">Telepon</th>
+                      <th className="px-3 py-2.5 font-medium whitespace-nowrap">Email</th>
+                      <th className="px-3 py-2.5 font-medium whitespace-nowrap">Alamat</th>
+                      {canDelete && <th className="px-3 py-2.5 font-medium text-right whitespace-nowrap">Aksi</th>}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {paginatedCustomers.map((c) => (
+                      <tr key={c.id}>
+                        <td className="px-3 py-3 font-medium text-slate-900">{c.name}</td>
+                        <td className="whitespace-nowrap px-3 py-3 text-slate-600">{c.phone || "-"}</td>
+                        <td className="px-3 py-3 text-slate-600">{c.email || "-"}</td>
+                        <td className="px-3 py-3 text-slate-600">{c.address || "-"}</td>
+                        {canDelete && (
+                          <td className="px-3 py-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(c.id, c.name)}
+                              className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                              title="Hapus pelanggan"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <TablePagination
+                totalItems={filtered.length}
+                currentPage={safePage}
+                onPageChange={setPage}
+              />
+            </>
           )}
         </CardContent>
       </Card>

@@ -366,7 +366,7 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-screen flex text-slate-900 overflow-x-hidden">
+    <div className="min-h-screen flex text-slate-900 overflow-x-clip">
       {/* Top Navigation Progress Bar */}
       {(pendingHref || switching) && (
         <div className="fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-emerald-500/20 print:hidden">
@@ -374,9 +374,9 @@ export function AppShell({
         </div>
       )}
 
-      {/* Desktop Glass Sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white lg:block print:hidden">
-        <div className="sticky top-0 h-screen">{sidebarContent}</div>
+      {/* Desktop Fixed Glass Sidebar */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden h-dvh w-64 shrink-0 border-r border-slate-200 bg-white lg:block print:hidden">
+        {sidebarContent}
       </aside>
 
       {/* Mobile Drawer */}
@@ -386,14 +386,14 @@ export function AppShell({
             className="fixed inset-0 bg-black/55 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] border-r border-slate-200 bg-white shadow-2xl">
+          <aside className="relative z-10 h-dvh w-72 max-w-[85vw] border-r border-slate-200 bg-white shadow-2xl">
             {sidebarContent}
           </aside>
         </div>
       )}
 
       {/* Main Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
         {/* Offline Notice */}
         {!isOnline && (
           <div
@@ -406,7 +406,7 @@ export function AppShell({
         )}
 
         {/* Topbar (Desktop & Mobile) */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white/80 px-4 backdrop-blur-xl sm:px-6 lg:px-8 print:hidden">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white/80 px-4 backdrop-blur-xl sm:px-6 lg:px-8 print:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -456,7 +456,7 @@ export function AppShell({
         </header>
 
         {/* Main Content */}
-        <main className="flex-1 p-4 pb-24 sm:p-6 lg:p-8 lg:pb-10 print:p-0">
+        <main className="flex-1 p-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:p-6 lg:p-8 lg:pb-10 print:p-0">
           <div key={pathname} className="mx-auto max-w-7xl animate-page-in">
             {children}
           </div>
