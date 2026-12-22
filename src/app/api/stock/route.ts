@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireApiBusinessContext } from "@/lib/api-auth";
+import { toUserErrorMessage } from "@/lib/error-messages";
 import { stockAdjustmentSchema } from "@/lib/validators";
 
 export async function POST(request: Request) {
@@ -24,7 +25,10 @@ export async function POST(request: Request) {
   });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json(
+      { error: toUserErrorMessage(error, "Gagal memperbarui stok barang.") },
+      { status: 400 }
+    );
   }
 
   return NextResponse.json({ product: data });

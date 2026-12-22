@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft, Loader2 } from "lucide-react";
+import { toUserErrorMessage } from "@/lib/error-messages";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,7 +33,7 @@ export default function ForgotPasswordPage() {
       );
 
       if (resetError) {
-        setError(resetError.message);
+        setError(toUserErrorMessage(resetError, "Gagal mengirim tautan reset. Silakan coba lagi."));
         return;
       }
 

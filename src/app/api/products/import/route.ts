@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireApiBusinessContext } from "@/lib/api-auth";
 import { parseCsvRows } from "@/lib/csv";
+import { toUserErrorMessage } from "@/lib/error-messages";
 import { productSchema } from "@/lib/validators";
 
 const MAX_IMPORT_ROWS = 200;
@@ -80,7 +81,10 @@ export async function POST(request: Request) {
     .select();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json(
+      { error: toUserErrorMessage(error, "Gagal mengimpor produk.") },
+      { status: 400 }
+    );
   }
 
   return NextResponse.json(

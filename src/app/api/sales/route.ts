@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireApiBusinessContext } from "@/lib/api-auth";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { toUserErrorMessage } from "@/lib/error-messages";
 import { getClientIp } from "@/lib/security";
 import { saleSchema } from "@/lib/validators";
 
@@ -16,7 +17,10 @@ export async function GET() {
     .limit(200);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json(
+      { error: toUserErrorMessage(error, "Gagal memuat riwayat penjualan.") },
+      { status: 500 }
+    );
   }
 
   return NextResponse.json({ sales: data ?? [] });
@@ -56,7 +60,7 @@ export async function POST(request: Request) {
 
   if (error || !data) {
     return NextResponse.json(
-      { error: error?.message ?? "Gagal memproses transaksi" },
+      { error: toUserErrorMessage(error, "Gagal memproses transaksi. Silakan coba lagi.") },
       { status: 400 }
     );
   }

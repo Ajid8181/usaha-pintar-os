@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { recordAuditLog } from "@/lib/audit";
+import { toUserErrorMessage } from "@/lib/error-messages";
 import { isHttpsRequest, isUuid } from "@/lib/security";
 import { businessSchema } from "@/lib/validators";
 import { ACTIVE_BUSINESS_COOKIE } from "@/lib/business-context";
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
 
   if (error || !data) {
     return NextResponse.json(
-      { error: error?.message ?? "Gagal membuat bisnis" },
+      { error: toUserErrorMessage(error, "Gagal membuat usaha. Silakan coba lagi.") },
       { status: 400 }
     );
   }
@@ -99,10 +100,13 @@ export async function PATCH(request: Request) {
     })
     .eq("id", businessId)
     .select()
-    .single();
+    .maybeSingle();
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 403 });
+  if (error || !data) {
+    return NextResponse.json(
+      { error: toUserErrorMessage(error, "Gagal memperbarui profil usaha. Silakan coba lagi.") },
+      { status: error ? 403 : 404 }
+    );
   }
 
   await recordAuditLog(supabase, {

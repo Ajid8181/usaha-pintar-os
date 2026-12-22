@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireApiBusinessContext } from "@/lib/api-auth";
 import { recordAuditLog } from "@/lib/audit";
+import { toUserErrorMessage } from "@/lib/error-messages";
 import { isUuid } from "@/lib/security";
 
 export async function POST(
@@ -21,7 +22,10 @@ export async function POST(
   });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json(
+      { error: toUserErrorMessage(error, "Gagal membatalkan transaksi.") },
+      { status: 400 }
+    );
   }
 
   await recordAuditLog(ctx.supabase, {

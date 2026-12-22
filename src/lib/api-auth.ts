@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { toUserErrorMessage } from "@/lib/error-messages";
 import { createClient } from "@/lib/supabase/server";
 import { ACTIVE_BUSINESS_COOKIE } from "@/lib/business-context";
 import type { BusinessRole } from "@/types/database";
@@ -28,7 +29,10 @@ export async function requireApiBusinessContext(allowedRoles?: BusinessRole[]) {
 
   if (memberError) {
     return {
-      error: NextResponse.json({ error: memberError.message }, { status: 500 }),
+      error: NextResponse.json(
+        { error: toUserErrorMessage(memberError, "Gagal memuat keanggotaan usaha.") },
+        { status: 500 }
+      ),
     };
   }
 

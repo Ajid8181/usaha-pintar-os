@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { toUserErrorMessage } from "@/lib/error-messages";
 import { createClient } from "@/lib/supabase/server";
 import { profileSchema } from "@/lib/validators";
 
@@ -6,10 +7,14 @@ export async function PATCH(request: Request) {
   const supabase = await createClient();
   const {
     data: { user },
+    error: authError,
   } = await supabase.auth.getUser();
 
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (authError || !user) {
+    return NextResponse.json(
+      { error: "Sesi login Anda berakhir. Silakan masuk kembali." },
+      { status: 401 }
+    );
   }
 
   const body = await request.json().catch(() => null);
@@ -21,18 +26,32 @@ export async function PATCH(request: Request) {
     );
   }
 
+  // Idempotent upsert: works safely whether the profile row exists or not,
+  // and handles double-click saves without PGRST116 or duplicate rows.
   const { data, error } = await supabase
     .from("profiles")
-    .update({
-      full_name: parsed.data.full_name,
-      phone: parsed.data.phone,
-    })
-    .eq("id", user.id)
-    .select()
-    .single();
+    .upsert(
+      {
+        id: user.id,
+        email: user.email ?? "",
+        full_name: parsed.data.full_name,
+        phone: parsed.data.phone,
+      },
+      { onConflict: "id" }
+    )
+    .select("id, full_name, email, phone, avatar_url, created_at, updated_at")
+    .maybeSingle();
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error || !data) {
+    return NextResponse.json(
+      {
+        error: toUserErrorMessage(
+          error,
+          "Gagal menyimpan profil akun Anda. Silakan coba lagi."
+        ),
+      },
+      { status: 400 }
+    );
   }
 
   return NextResponse.json({ profile: data });

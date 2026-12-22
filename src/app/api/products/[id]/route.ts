@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireApiBusinessContext } from "@/lib/api-auth";
 import { recordAuditLog } from "@/lib/audit";
+import { toUserErrorMessage } from "@/lib/error-messages";
 import { isUuid } from "@/lib/security";
 import { productSchema } from "@/lib/validators";
 
@@ -42,11 +43,11 @@ export async function PATCH(
     .eq("id", id)
     .eq("business_id", ctx.businessId)
     .select()
-    .single();
+    .maybeSingle();
 
   if (error || !data) {
     return NextResponse.json(
-      { error: error?.message ?? "Produk tidak ditemukan" },
+      { error: toUserErrorMessage(error, "Produk tidak ditemukan.") },
       { status: 404 }
     );
   }
@@ -95,7 +96,10 @@ export async function DELETE(
     .eq("business_id", ctx.businessId);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json(
+      { error: toUserErrorMessage(error, "Gagal menghapus produk.") },
+      { status: 400 }
+    );
   }
 
   await recordAuditLog(ctx.supabase, {

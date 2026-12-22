@@ -40,7 +40,7 @@ export function SettingsManager({
   const [fullName, setFullName] = useState(profile?.full_name ?? "");
   const [userPhone, setUserPhone] = useState(profile?.phone ?? "");
   const [profileSaving, setProfileSaving] = useState(false);
-  const [profileMsg, setProfileMsg] = useState<string | null>(null);
+  const [profileMsg, setProfileMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   // Business state
   const [bizName, setBizName] = useState(business.name);
@@ -48,7 +48,7 @@ export function SettingsManager({
   const [bizPhone, setBizPhone] = useState(business.phone);
   const [bizAddress, setBizAddress] = useState(business.address);
   const [bizSaving, setBizSaving] = useState(false);
-  const [bizMsg, setBizMsg] = useState<string | null>(null);
+  const [bizMsg, setBizMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   // Members state
   const [members, setMembers] = useState<BusinessMember[]>(initialMembers);
@@ -57,26 +57,65 @@ export function SettingsManager({
   const [inviting, setInviting] = useState(false);
   const [memberMsg, setMemberMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
-  async function handleSaveProfile(e: React.FormEvent) {
-    e.preventDefault();
+  function getInitials(name: string): string {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return "A";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+
+  async function handleSaveProfile(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (profileSaving) return;
     setProfileSaving(true);
     setProfileMsg(null);
     try {
       const res = await fetch("/api/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ full_name: fullName, phone: userPhone }),
+        body: JSON.stringify({ full_name: fullName.trim(), phone: userPhone.trim() }),
       });
-      const data = await res.json();
-      setProfileMsg(res.ok ? "Profil akun berhasil disimpan." : data.error ?? "Gagal menyimpan");
-      if (res.ok) router.refresh();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setProfileMsg({
+          type: "err",
+          text: data.error ?? "Gagal menyimpan profil akun. Silakan coba lagi.",
+        });
+        return;
+      }
+      setProfileMsg({ type: "ok", text: "Profil akun berhasil disimpan." });
+      if (data.profile?.full_name) {
+        setFullName(data.profile.full_name);
+        setMembers((prev) =>
+          prev.map((m) =>
+            m.user_id === currentUserId
+              ? {
+                  ...m,
+                  profiles: {
+                    id: currentUserId,
+                    full_name: data.profile.full_name,
+                    email: m.profiles?.email || userEmail,
+                    phone: data.profile.phone ?? userPhone,
+                  },
+                }
+              : m
+          )
+        );
+      }
+      router.refresh();
+    } catch {
+      setProfileMsg({
+        type: "err",
+        text: "Koneksi internet sedang terganggu. Silakan coba lagi.",
+      });
     } finally {
       setProfileSaving(false);
     }
   }
 
-  async function handleSaveBusiness(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleSaveBusiness(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (bizSaving) return;
     setBizSaving(true);
     setBizMsg(null);
     try {
@@ -85,15 +124,27 @@ export function SettingsManager({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: business.id,
-          name: bizName,
-          category: bizCategory,
-          phone: bizPhone,
-          address: bizAddress,
+          name: bizName.trim(),
+          category: bizCategory.trim(),
+          phone: bizPhone.trim(),
+          address: bizAddress.trim(),
         }),
       });
-      const data = await res.json();
-      setBizMsg(res.ok ? "Profil bisnis berhasil diperbarui." : data.error ?? "Gagal memperbarui");
-      if (res.ok) router.refresh();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setBizMsg({
+          type: "err",
+          text: data.error ?? "Gagal memperbarui profil bisnis. Silakan coba lagi.",
+        });
+        return;
+      }
+      setBizMsg({ type: "ok", text: "Profil bisnis berhasil diperbarui." });
+      router.refresh();
+    } catch {
+      setBizMsg({
+        type: "err",
+        text: "Koneksi internet sedang terganggu. Silakan coba lagi.",
+      });
     } finally {
       setBizSaving(false);
     }
@@ -168,9 +219,25 @@ export function SettingsManager({
           <CardContent>
             <form onSubmit={handleSaveProfile} className="space-y-4">
               {profileMsg && (
-                <p className="rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-700">
-                  {profileMsg}
-                </p>
+                <div
+                  role={profileMsg.type === "err" ? "alert" : "status"}
+                  className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
+                    profileMsg.type === "err"
+                      ? "border-rose-200 bg-rose-50 text-rose-700"
+                      : "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  }`}
+                >
+                  <span>{profileMsg.text}</span>
+                  {profileMsg.type === "err" && (
+                    <button
+                      type="button"
+                      onClick={() => handleSaveProfile()}
+                      className="shrink-0 font-semibold underline hover:text-rose-900 cursor-pointer"
+                    >
+                      Coba Lagi
+                    </button>
+                  )}
+                </div>
               )}
               <div className="space-y-1.5">
                 <Label htmlFor="u-name">Nama Lengkap</Label>
@@ -214,9 +281,25 @@ export function SettingsManager({
           <CardContent>
             <form onSubmit={handleSaveBusiness} className="space-y-4">
               {bizMsg && (
-                <p className="rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-700">
-                  {bizMsg}
-                </p>
+                <div
+                  role={bizMsg.type === "err" ? "alert" : "status"}
+                  className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
+                    bizMsg.type === "err"
+                      ? "border-rose-200 bg-rose-50 text-rose-700"
+                      : "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  }`}
+                >
+                  <span>{bizMsg.text}</span>
+                  {bizMsg.type === "err" && (
+                    <button
+                      type="button"
+                      onClick={() => handleSaveBusiness()}
+                      className="shrink-0 font-semibold underline hover:text-rose-900 cursor-pointer"
+                    >
+                      Coba Lagi
+                    </button>
+                  )}
+                </div>
               )}
               <div className="space-y-1.5">
                 <Label htmlFor="b-name">Nama Bisnis</Label>
@@ -342,15 +425,25 @@ export function SettingsManager({
               <tbody className="divide-y divide-slate-100">
                 {members.map((m) => {
                   const isSelf = m.user_id === currentUserId;
+                  const memberName =
+                    m.profiles?.full_name?.trim() ||
+                    (m.role === "owner" ? "Pemilik" : "Anggota");
+                  const memberEmail = m.profiles?.email || (isSelf ? userEmail : "-");
                   return (
                     <tr key={m.id}>
                       <td className="py-3 font-medium text-slate-900">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span>{m.profiles?.full_name || (isSelf ? userEmail : "Pengguna")}</span>
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <span
+                            aria-hidden="true"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800"
+                          >
+                            {getInitials(memberName)}
+                          </span>
+                          <span>{memberName}</span>
                           {isSelf && <Badge variant="info">Anda</Badge>}
                         </div>
                       </td>
-                      <td className="py-3 text-slate-600">{m.profiles?.email || (isSelf ? userEmail : "-")}</td>
+                      <td className="py-3 text-slate-600">{memberEmail}</td>
                       <td className="py-3">
                         {canManageMembers && m.role !== "owner" ? (
                           <Select
