@@ -214,6 +214,50 @@ export function SettingsManager({
     }
   }
 
+  async function handleRemoveImage(kind: "avatar" | "logo") {
+    const currentUrl = kind === "avatar" ? avatarUrl : bizLogoUrl;
+    if (!currentUrl) return;
+    if (kind === "avatar") setAvatarUploading(true);
+    else setLogoUploading(true);
+
+    try {
+      const res = await fetch("/api/upload", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind,
+          url: currentUrl,
+          ...(kind === "logo" ? { businessId: business.id } : {}),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(
+          "err",
+          data.error ??
+            (kind === "avatar"
+              ? "Gagal menghapus foto profil."
+              : "Gagal menghapus foto/logo usaha.")
+        );
+        return;
+      }
+
+      if (kind === "avatar") {
+        setAvatarUrl(null);
+        showToast("ok", "Foto profil berhasil dihapus.");
+      } else {
+        setBizLogoUrl(null);
+        showToast("ok", "Foto/logo usaha berhasil dihapus.");
+      }
+      router.refresh();
+    } catch {
+      showToast("err", "Koneksi terganggu saat menghapus gambar.");
+    } finally {
+      if (kind === "avatar") setAvatarUploading(false);
+      else setLogoUploading(false);
+    }
+  }
+
   async function handleSaveProfile(e?: React.FormEvent) {
     e?.preventDefault();
     if (profileSaving || !isProfileDirty) return;
@@ -525,20 +569,35 @@ export function SettingsManager({
                       e.target.value = "";
                     }}
                   />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={avatarUploading}
-                    onClick={() => avatarInputRef.current?.click()}
-                  >
-                    {avatarUploading ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Camera className="h-3.5 w-3.5" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={avatarUploading}
+                      onClick={() => avatarInputRef.current?.click()}
+                    >
+                      {avatarUploading ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Camera className="h-3.5 w-3.5" />
+                      )}
+                      {avatarUrl ? "Ganti Foto" : "Unggah Foto"}
+                    </Button>
+                    {avatarUrl && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={avatarUploading}
+                        onClick={() => handleRemoveImage("avatar")}
+                        className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Hapus Foto
+                      </Button>
                     )}
-                    {avatarUrl ? "Ganti Foto" : "Unggah Foto"}
-                  </Button>
+                  </div>
                   <p className="text-[11px] text-slate-500">
                     Format PNG/JPG/WebP, maks 2 MB (otomatis dipotong persegi).
                   </p>
@@ -645,20 +704,35 @@ export function SettingsManager({
                         e.target.value = "";
                       }}
                     />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={logoUploading}
-                      onClick={() => logoInputRef.current?.click()}
-                    >
-                      {logoUploading ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Camera className="h-3.5 w-3.5" />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={logoUploading}
+                        onClick={() => logoInputRef.current?.click()}
+                      >
+                        {logoUploading ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Camera className="h-3.5 w-3.5" />
+                        )}
+                        {bizLogoUrl ? "Ganti Logo Usaha" : "Unggah Logo Usaha"}
+                      </Button>
+                      {bizLogoUrl && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={logoUploading}
+                          onClick={() => handleRemoveImage("logo")}
+                          className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Hapus Logo
+                        </Button>
                       )}
-                      {bizLogoUrl ? "Ganti Logo Usaha" : "Unggah Logo Usaha"}
-                    </Button>
+                    </div>
                     <p className="text-[11px] text-slate-500">
                       Tampil di sidebar dan struk transaksi.
                     </p>

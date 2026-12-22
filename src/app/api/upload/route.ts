@@ -100,3 +100,95 @@ export async function POST(request: Request) {
 
   return NextResponse.json({ url: publicUrlData.publicUrl }, { status: 201 });
 }
+
+export async function DELETE(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return NextResponse.json(
+      { error: "Sesi login Anda berakhir. Silakan masuk kembali." },
+      { status: 401 }
+    );
+  }
+
+  const body = await request.json().catch(() => null);
+  const kind = body?.kind;
+  const businessId = body?.businessId;
+  const url = typeof body?.url === "string" ? body.url : "";
+
+  if (kind !== "avatar" && kind !== "logo") {
+    return NextResponse.json({ error: "Jenis file tidak dikenali." }, { status: 400 });
+  }
+
+  // Extract object path inside "media" bucket if provided
+  const marker = "/storage/v1/object/public/media/";
+  const idx = url.indexOf(marker);
+  const objectPath = idx >= 0 ? url.slice(idx + marker.length).split("?")[0] : "";
+
+  if (kind === "avatar") {
+    if (objectPath && !objectPath.startsWith(`avatars/${user.id}/`)) {
+      return NextResponse.json(
+        { error: "Anda tidak memiliki izin menghapus file ini." },
+        { status: 403 }
+      );
+    }
+    const { error: dbErr } = await supabase
+      .from("profiles")
+      .update({ avatar_url: null })
+      .eq("id", user.id);
+
+    if (dbErr) {
+      return NextResponse.json(
+        { error: toUserErrorMessage(dbErr, "Gagal menghapus foto profil.") },
+        { status: 400 }
+      );
+    }
+  } else {
+    if (!isUuid(businessId)) {
+      return NextResponse.json({ error: "ID bisnis tidak valid." }, { status: 400 });
+    }
+    const { data: membership } = await supabase
+      .from("business_members")
+      .select("role")
+      .eq("business_id", businessId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (!membership || !["owner", "admin"].includes(membership.role as string)) {
+      return NextResponse.json(
+        { error: "Hanya Pemilik atau Admin yang dapat menghapus logo usaha." },
+        { status: 403 }
+      );
+    }
+
+    if (objectPath && !objectPath.startsWith(`logos/${businessId}/`)) {
+      return NextResponse.json(
+        { error: "Anda tidak memiliki izin menghapus file ini." },
+        { status: 403 }
+      );
+    }
+
+    const { error: dbErr } = await supabase
+      .from("businesses")
+      .update({ logo_url: null })
+      .eq("id", businessId);
+
+    if (dbErr) {
+      return NextResponse.json(
+        { error: toUserErrorMessage(dbErr, "Gagal menghapus logo usaha.") },
+        { status: 400 }
+      );
+    }
+  }
+
+  // Best-effort cleanup in Supabase Storage
+  if (objectPath) {
+    await supabase.storage.from("media").remove([objectPath]).catch(() => {});
+  }
+
+  return NextResponse.json({ ok: true });
+}
