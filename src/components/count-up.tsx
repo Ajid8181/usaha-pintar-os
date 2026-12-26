@@ -20,7 +20,10 @@ export function CountUp({
   durationMs = 550,
   className = "",
 }: CountUpProps) {
-  const [display, setDisplay] = useState(value);
+  const [animState, setAnimState] = useState<{ target: number; shown: number }>({
+    target: value,
+    shown: value,
+  });
 
   useEffect(() => {
     const prefersReduced =
@@ -37,17 +40,17 @@ export function CountUp({
       const elapsed = now - start;
       const t = Math.min(1, elapsed / durationMs);
       const eased = 1 - Math.pow(1 - t, 3);
-      setDisplay(value * eased);
+      setAnimState({ target: value, shown: t < 1 ? value * eased : value });
       if (t < 1) {
         raf = requestAnimationFrame(tick);
-      } else {
-        setDisplay(value);
       }
     };
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [value, durationMs]);
+
+  const display = animState.target === value ? animState.shown : value;
 
   const text = currency
     ? formatIDR(Math.round(display))

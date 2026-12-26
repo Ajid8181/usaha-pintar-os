@@ -143,6 +143,30 @@ export default async function DashboardPage({
 
   return (
     <div className="space-y-6">
+      {/* Period Quick Filter */}
+      {!isBrandNew && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-medium text-slate-500">
+            Menampilkan ringkasan periode <strong className="text-slate-900">{periodLabel}</strong>
+          </p>
+          <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1 text-xs">
+            {(["today", "7d", "30d", "month"] as DashboardPeriod[]).map((p) => (
+              <Link
+                key={p}
+                href={`/dashboard?period=${p}`}
+                className={`rounded-lg px-3 py-1.5 font-semibold transition ${
+                  period === p
+                    ? "bg-emerald-500 text-emerald-950 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {DASHBOARD_PERIOD_LABELS[p]}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Guided Empty State for brand-new businesses */}
       {isBrandNew ? (
         <div className="glass-hero p-7 sm:p-10 text-white space-y-6">
@@ -207,31 +231,7 @@ export default async function DashboardPage({
               </div>
             </div>
 
-            {/* Period Quick Filter */}
-      {!isBrandNew && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-medium text-slate-500">
-            Menampilkan ringkasan periode <strong className="text-slate-900">{periodLabel}</strong>
-          </p>
-          <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1 text-xs">
-            {(["today", "7d", "30d", "month"] as DashboardPeriod[]).map((p) => (
-              <Link
-                key={p}
-                href={`/dashboard?period=${p}`}
-                className={`rounded-lg px-3 py-1.5 font-semibold transition ${
-                  period === p
-                    ? "bg-emerald-500 text-emerald-950 shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                {DASHBOARD_PERIOD_LABELS[p]}
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Hero Glass Net Profit Card */}
+            {/* Hero Glass Net Profit Card */}
             <div className="rounded-[22px] border border-white/15 bg-white/10 p-5 backdrop-blur-xl min-w-[260px] sm:min-w-[300px] space-y-3">
               <div className="flex items-center justify-between text-xs text-emerald-100/80">
                 <span>Untung Bersih ({periodLabel})</span>
@@ -240,7 +240,7 @@ export default async function DashboardPage({
                 </span>
               </div>
               <p className="text-3xl sm:text-4xl font-extrabold tracking-[-0.03em] text-white">
-                <CountUp value={metrics.netProfit} currency />
+                <CountUp key={`${period}-${metrics.netProfit}`} value={metrics.netProfit} currency />
               </p>
               <div className="grid grid-cols-2 gap-3 border-t border-white/15 pt-3 text-xs">
                 <div>
