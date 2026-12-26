@@ -108,7 +108,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
             <div
               key={t.id}
               role={t.kind === "error" ? "alert" : "status"}
-              className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-sm shadow-xl backdrop-blur-xl ${
+              className={`animate-pop-in flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-sm shadow-xl backdrop-blur-xl ${
                 t.kind === "success"
                   ? "border-emerald-300 bg-emerald-50/95 text-emerald-950"
                   : t.kind === "error"
@@ -148,7 +148,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
             aria-modal="true"
             aria-label={dialog.title}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
+            className="animate-pop-in w-full max-w-sm space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
           >
             <div className="space-y-1.5">
               <h2 className="text-base font-bold text-slate-900">{dialog.title}</h2>

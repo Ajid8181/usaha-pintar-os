@@ -387,11 +387,110 @@ body {
   animation: indeterminate-bar 1.3s ease-in-out infinite;
 }
 
+/* Custom slim scrollbar (dark & light harmonized) */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(16, 185, 129, 0.55);
+}
+
+[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: rgba(52, 211, 153, 0.24);
+}
+
+[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(52, 211, 153, 0.45);
+}
+
+/* Crisp accessible keyboard focus */
+:focus-visible {
+  outline: 2px solid #10b981;
+  outline-offset: 2px;
+}
+
+/* Premium Motion & Tactile Feedback */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-pop-in {
+  animation: pop-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes sheet-up {
+  from {
+    opacity: 0.4;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-sheet-up {
+  animation: sheet-up 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes stagger-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-stagger {
+  animation: stagger-rise 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-stagger-1 { animation-delay: 40ms; }
+.animate-stagger-2 { animation-delay: 90ms; }
+.animate-stagger-3 { animation-delay: 140ms; }
+.animate-stagger-4 { animation-delay: 190ms; }
+
+.press-scale {
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease;
+}
+
+.press-scale:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skeleton,
   .animate-page-in,
   .animate-nav-progress,
   .animate-indeterminate-bar,
+  .animate-pop-in,
+  .animate-sheet-up,
+  .animate-stagger,
+  .press-scale,
   .hover-lift,
   .btn-emerald-grad {
     animation: none !important;

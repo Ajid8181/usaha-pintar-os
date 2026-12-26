@@ -733,7 +733,7 @@ export function PosTerminal({
                 aria-modal="true"
                 aria-label={`Pilih varian ${variantPickerProduct.name}`}
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-sm space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
+                className="w-full max-w-sm space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl animate-pop-in"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -861,7 +861,7 @@ export function PosTerminal({
                     type="button"
                     disabled={outOfStock}
                     onClick={() => handleProductTap(product)}
-                    className={`flex min-h-[120px] flex-col justify-between rounded-xl border bg-white p-3.5 text-left shadow-xs transition hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${
+                    className={`press-scale flex min-h-[120px] flex-col justify-between rounded-xl border bg-white p-3.5 text-left shadow-xs hover:-translate-y-0.5 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${
                       outOfStock
                         ? "border-rose-200"
                         : lowStock
@@ -934,7 +934,7 @@ export function PosTerminal({
         <Card
           className={`h-fit lg:sticky lg:top-20 ${
             mobileCartOpen
-              ? "fixed inset-x-0 bottom-14 z-50 max-h-[82vh] overflow-y-auto rounded-b-none rounded-t-[24px] shadow-2xl lg:relative lg:bottom-auto lg:rounded-[22px]"
+              ? "animate-sheet-up fixed inset-x-0 bottom-14 z-50 max-h-[82vh] overflow-y-auto rounded-b-none rounded-t-[24px] shadow-2xl lg:relative lg:bottom-auto lg:rounded-[22px] lg:animate-none"
               : "hidden lg:block"
           }`}
         >

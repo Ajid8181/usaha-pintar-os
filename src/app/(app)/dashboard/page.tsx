@@ -261,7 +261,7 @@ export default async function DashboardPage({
 
       {/* 4 Key Stat Cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card className="hover-lift">
+        <Card className="hover-lift animate-stagger animate-stagger-1">
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center justify-between">
               <span>Omzet Bersih</span>
@@ -276,7 +276,7 @@ export default async function DashboardPage({
           </CardContent>
         </Card>
 
-        <Card className="hover-lift">
+        <Card className="hover-lift animate-stagger animate-stagger-2">
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center justify-between">
               <span>Transaksi</span>
@@ -293,7 +293,7 @@ export default async function DashboardPage({
           </CardContent>
         </Card>
 
-        <Card className="hover-lift">
+        <Card className="hover-lift animate-stagger animate-stagger-3">
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center justify-between">
               <span>Produk Terlaris</span>
@@ -314,7 +314,7 @@ export default async function DashboardPage({
 
         <Link href="/stock" className="block group">
           <Card
-            className={`hover-lift h-full ${
+            className={`hover-lift animate-stagger animate-stagger-4 h-full ${
               lowStockProducts.length > 0 ? "border-amber-300" : ""
             }`}
           >
