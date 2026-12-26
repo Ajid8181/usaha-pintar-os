@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getActiveBusinessContext } from "@/lib/business-context";
 import { canCreateSale } from "@/lib/rbac";
-import { mergePaymentSettings, mergeReceiptSettings } from "@/lib/settings-types";
+import { DEFAULT_LOYALTY_SETTINGS, mergePaymentSettings, mergeReceiptSettings } from "@/lib/settings-types";
 import { createClient } from "@/lib/supabase/server";
 import { PosTerminal } from "@/components/pos-terminal";
 import type { Customer, Product } from "@/types/database";
@@ -35,6 +35,7 @@ export default async function PosPage() {
 
   return (
     <PosTerminal
+      businessId={business.id}
       businessName={business.name}
       businessPhone={business.phone}
       businessAddress={business.address}
@@ -43,6 +44,7 @@ export default async function PosPage() {
       cashierName={ctx.profile?.full_name || ctx.user.email}
       receiptSettings={mergeReceiptSettings(business.receipt_settings)}
       paymentSettings={mergePaymentSettings(business.payment_settings)}
+      loyaltySettings={{ ...DEFAULT_LOYALTY_SETTINGS, ...(business.loyalty_settings ?? {}) }}
       taxEnabled={Boolean(business.tax_enabled)}
       taxLabel={business.tax_label || "Pajak"}
       taxPercent={Number(business.tax_percent ?? 0)}

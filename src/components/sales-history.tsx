@@ -378,7 +378,59 @@ export function SalesHistory({
             </p>
           ) : (
             <>
-              <div className="max-h-[65vh] overflow-auto rounded-lg border border-slate-200">
+              {/* Mobile card list */}
+              <div className="space-y-2.5 sm:hidden">
+                {paginatedSales.map((sale) => (
+                  <div
+                    key={sale.id}
+                    onClick={() => openReceiptDetail(sale)}
+                    className="cursor-pointer rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2 transition hover:border-emerald-300"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate font-mono text-xs font-semibold text-emerald-800">
+                          {sale.invoice_number}
+                        </p>
+                        <p className="truncate text-xs text-slate-700">
+                          {sale.customers?.name ?? "Pelanggan Umum"} · {sale.cashier_name ?? "Kasir"}
+                        </p>
+                      </div>
+                      <Badge
+                        className="shrink-0"
+                        variant={sale.status === "completed" ? "default" : "destructive"}
+                      >
+                        {sale.status === "completed" ? "Selesai" : "Dibatalkan"}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2">
+                      <span className="truncate text-[11px] text-slate-500">
+                        {formatDateTimeID(sale.sold_at, businessTimezone)} · {PAYMENT_LABELS[sale.payment_method] ?? sale.payment_method}
+                      </span>
+                      <span className="shrink-0 text-sm font-bold text-slate-900 tabular-nums">
+                        {formatIDR(sale.total)}
+                      </span>
+                    </div>
+                    {canVoid && sale.status === "completed" && (
+                      <div
+                        className="flex justify-end pt-1"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openVoidModal(sale)}
+                        >
+                          <Ban className="h-3.5 w-3.5 text-rose-600" />
+                          Batalkan
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop table */}
+              <div className="hidden max-h-[65vh] overflow-auto rounded-lg border border-slate-200 sm:block">
                 <table className="w-full min-w-[820px] text-left text-sm">
                   <thead className="sticky-thead">
                     <tr className="text-xs text-slate-600">

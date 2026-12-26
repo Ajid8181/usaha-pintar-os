@@ -629,7 +629,84 @@ export function ProductsManager({ initialProducts, canEdit, businessId }: Produc
             </p>
           ) : (
             <>
-              <div className="max-h-[65vh] overflow-auto rounded-lg border border-slate-200">
+              {/* Mobile card list */}
+              <div className="space-y-2.5 sm:hidden">
+                {paginatedProducts.map((p) => (
+                  <div
+                    key={p.id}
+                    className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      {p.image_url && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={p.image_url}
+                          alt={p.name}
+                          className="h-11 w-11 shrink-0 rounded-lg object-cover border border-slate-200"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-slate-900">{p.name}</p>
+                        <p className="text-[11px] text-slate-500">
+                          {p.category}{p.product_type === "ingredient" ? " · Bahan Baku" : ""}
+                        </p>
+                        <p className="mt-0.5 text-sm font-bold text-emerald-700 tabular-nums">
+                          {formatIDR(p.sell_price)}
+                        </p>
+                      </div>
+                      <Badge
+                        className="shrink-0"
+                        variant={
+                          p.stock <= 0 ? "destructive" : p.stock <= p.min_stock ? "warning" : "default"
+                        }
+                      >
+                        {p.stock <= 0 ? "Habis" : `${p.stock} ${p.unit}`}
+                      </Badge>
+                    </div>
+                    {canEdit && (
+                      <div className="flex items-center justify-end gap-1 border-t border-slate-200/70 pt-2">
+                        {p.product_type !== "ingredient" && (
+                          <button
+                            type="button"
+                            onClick={() => setRecipeProduct(p)}
+                            className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50"
+                            aria-label="Atur resep"
+                          >
+                            <ChefHat className="h-4 w-4" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setBarcodeProduct(p)}
+                          className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200"
+                          aria-label="Cetak label barcode"
+                        >
+                          <Printer className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEdit(p)}
+                          className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200"
+                          aria-label="Edit produk"
+                        >
+                          <Edit2 className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(p.id, p.name)}
+                          className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
+                          aria-label="Hapus produk"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop table */}
+              <div className="hidden max-h-[65vh] overflow-auto rounded-lg border border-slate-200 sm:block">
                 <table className="w-full min-w-[680px] text-left text-sm">
                   <thead className="sticky-thead">
                     <tr className="text-xs text-slate-600">

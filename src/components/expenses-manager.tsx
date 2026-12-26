@@ -516,7 +516,73 @@ export function ExpensesManager({
             </p>
           ) : (
             <>
-              <div className="max-h-[65vh] overflow-auto rounded-lg border border-slate-200">
+              {/* Mobile card list */}
+              <div className="space-y-2.5 sm:hidden">
+                {paginatedExpenses.map((exp) => {
+                  const isInv = isInventoryPurchaseExpense(exp);
+                  return (
+                    <div
+                      key={exp.id}
+                      className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-slate-900">
+                            {exp.description || exp.category}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            {formatDateID(exp.expense_date)} · {exp.payment_method.toUpperCase()}
+                          </p>
+                        </div>
+                        <span className="shrink-0 text-sm font-bold text-rose-600 tabular-nums">
+                          {formatIDR(exp.amount)}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant={isInv ? "info" : "warning"}>
+                            {isInv ? "Pembelian Stok" : "Operasional"}
+                          </Badge>
+                          {exp.receipt_url && (
+                            <a
+                              href={exp.receipt_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline"
+                            >
+                              Nota
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+                        </div>
+                        {canManage && (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => startEdit(exp)}
+                              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200"
+                              aria-label="Edit pengeluaran"
+                            >
+                              <Edit2 className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(exp.id)}
+                              className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
+                              aria-label="Hapus pengeluaran"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop table */}
+              <div className="hidden max-h-[65vh] overflow-auto rounded-lg border border-slate-200 sm:block">
                 <table className="w-full min-w-[720px] text-left text-sm">
                   <thead className="sticky-thead">
                     <tr className="text-xs text-slate-600">

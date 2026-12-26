@@ -32,8 +32,10 @@ import {
 } from "@/lib/pos-calc";
 import { isValidIndonesianPhone, normalizeIndonesianPhone } from "@/lib/phone";
 import {
+  DEFAULT_LOYALTY_SETTINGS,
   DEFAULT_PAYMENT_SETTINGS,
   DEFAULT_RECEIPT_SETTINGS,
+  type LoyaltySettings,
   type PaymentSettings,
   type ReceiptSettings,
 } from "@/lib/settings-types";
@@ -48,6 +50,7 @@ import { Select } from "@/components/ui/select";
 import type { Customer, PaymentMethod, Product, Sale } from "@/types/database";
 
 interface PosTerminalProps {
+  businessId?: string;
   businessName: string;
   businessPhone?: string;
   businessAddress?: string;
@@ -56,11 +59,21 @@ interface PosTerminalProps {
   cashierName?: string;
   receiptSettings?: ReceiptSettings;
   paymentSettings?: PaymentSettings;
+  loyaltySettings?: LoyaltySettings;
   taxEnabled?: boolean;
   taxLabel?: string;
   taxPercent?: number;
   products: Product[];
   customers: Customer[];
+}
+
+interface HoldOrder {
+  id: string;
+  label: string;
+  createdAt: string;
+  cart: CartItem[];
+  customerId: string;
+  notes: string;
 }
 
 interface CartItem {
@@ -88,6 +101,7 @@ function generateIdempotencyKey(): string {
 }
 
 export function PosTerminal({
+  businessId = "default",
   businessName,
   businessPhone = "",
   businessAddress = "",
@@ -96,6 +110,7 @@ export function PosTerminal({
   cashierName = "",
   receiptSettings = DEFAULT_RECEIPT_SETTINGS,
   paymentSettings = DEFAULT_PAYMENT_SETTINGS,
+  loyaltySettings = DEFAULT_LOYALTY_SETTINGS,
   taxEnabled = false,
   taxLabel = "Pajak",
   taxPercent = 0,
@@ -103,11 +118,23 @@ export function PosTerminal({
   customers,
 }: PosTerminalProps) {
   const router = useRouter();
+  const holdKey = `upos_hold_orders_${businessId}`;
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [search, setSearch] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("Semua");
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [holdOrders, setHoldOrders] = useState<HoldOrder[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = window.localStorage.getItem(holdKey);
+      return raw ? (JSON.parse(raw) as HoldOrder[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [variantPickerProduct, setVariantPickerProduct] = useState<Product | null>(null);
+  const [pointsToRedeem, setPointsToRedeem] = useState("0");
   const [customerId, setCustomerId] = useState<string>("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [discountType, setDiscountType] = useState<DiscountType>("fixed");
@@ -188,10 +215,17 @@ export function PosTerminal({
       : Number(item.product.sell_price);
     return sum + unitPrice * item.quantity;
   }, 0);
-  const discountAmount = computeDiscountAmount(
+  const selectedCustomerObj = customers.find((c) => c.id === customerId) ?? null;
+  const availablePoints = Number(selectedCustomerObj?.loyalty_points ?? 0);
+  const clampedRedeemPoints =
+    loyaltySettings.enabled && selectedCustomerObj && availablePoints > 0
+      ? Math.min(availablePoints, Math.max(0, Math.floor(Number(pointsToRedeem) || 0)))
+      : 0;
+  const pointsDiscount = clampedRedeemPoints * Number(loyaltySettings.point_value ?? 0);
+
+  const discountAmount = Math.min(
     subtotal,
-    discountType,
-    Number(discountValue) || 0
+    computeDiscountAmount(subtotal, discountType, Number(discountValue) || 0) + pointsDiscount
   );
   const afterDiscount = Math.max(0, subtotal - discountAmount);
   const taxAmount = computeTaxAmount(afterDiscount, taxEnabled, taxPercent);
@@ -239,6 +273,7 @@ export function PosTerminal({
           customer_id: customerId || null,
           payment_method: paymentMethod,
           discount: discountAmount,
+          points_redeemed: clampedRedeemPoints,
           notes: savedNotes,
           idempotency_key: idempotencyKeyRef.current,
           items: cart.map((item) => ({
@@ -279,6 +314,7 @@ export function PosTerminal({
       setWaPhoneError(null);
       setCart([]);
       setDiscountValue("0");
+      setPointsToRedeem("0");
       setCashReceivedInput("");
       setNotes("");
       idempotencyKeyRef.current = generateIdempotencyKey();
@@ -337,6 +373,56 @@ export function PosTerminal({
     setShowWaPrompt(false);
     setWaPhoneInput("");
     setWaPhoneError(null);
+  }
+
+  function saveHoldOrder() {
+    if (cart.length === 0) return;
+    const cust = customers.find((c) => c.id === customerId);
+    const entry: HoldOrder = {
+      id: `hold-${Date.now()}`,
+      label: cust?.name ?? `Antrean #${holdOrders.length + 1}`,
+      createdAt: new Date().toISOString(),
+      cart,
+      customerId,
+      notes,
+    };
+    const next = [entry, ...holdOrders].slice(0, 10);
+    setHoldOrders(next);
+    try {
+      window.localStorage.setItem(holdKey, JSON.stringify(next));
+    } catch {
+      // ignore storage quota errors
+    }
+    setCart([]);
+    setCustomerId("");
+    setNotes("");
+    setDiscountValue("0");
+    setPointsToRedeem("0");
+    setMobileCartOpen(false);
+  }
+
+  function restoreHoldOrder(orderId: string) {
+    const target = holdOrders.find((h) => h.id === orderId);
+    if (!target) return;
+    setCart(target.cart);
+    setCustomerId(target.customerId);
+    setNotes(target.notes);
+    const next = holdOrders.filter((h) => h.id !== orderId);
+    setHoldOrders(next);
+    try {
+      window.localStorage.setItem(holdKey, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  }
+
+  function handleProductTap(product: Product) {
+    if (product.stock <= 0) return;
+    if (Array.isArray(product.variants) && product.variants.length > 0) {
+      setVariantPickerProduct(product);
+      return;
+    }
+    addToCart(product);
   }
 
   function handleBarcodeDetected(rawCode: string) {
@@ -636,6 +722,87 @@ export function PosTerminal({
             onDetected={handleBarcodeDetected}
           />
 
+          {/* Variant Picker Modal */}
+          {variantPickerProduct && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+              onClick={() => setVariantPickerProduct(null)}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={`Pilih varian ${variantPickerProduct.name}`}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-sm space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">{variantPickerProduct.name}</h3>
+                    <p className="text-xs text-slate-500">Pilih varian sebelum masuk keranjang</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setVariantPickerProduct(null)}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      addToCart(variantPickerProduct);
+                      setVariantPickerProduct(null);
+                    }}
+                    className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm hover:border-emerald-400 cursor-pointer"
+                  >
+                    <span className="font-semibold text-slate-900">Standar</span>
+                    <span className="font-bold text-emerald-700 tabular-nums">
+                      {formatIDR(variantPickerProduct.sell_price)}
+                    </span>
+                  </button>
+                  {(variantPickerProduct.variants ?? []).map((v) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => {
+                        addToCart(variantPickerProduct);
+                        setNotes((prev) =>
+                          prev ? `${prev} · Varian: ${v.name}` : `Varian: ${v.name}`
+                        );
+                        setVariantPickerProduct(null);
+                      }}
+                      className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm hover:border-emerald-400 cursor-pointer"
+                    >
+                      <span className="font-semibold text-slate-900">{v.name}</span>
+                      <span className="font-bold text-emerald-700 tabular-nums">
+                        {formatIDR(Number(variantPickerProduct.sell_price) + Number(v.price_diff || 0))}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Hold Orders Strip */}
+          {holdOrders.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs">
+              <span className="font-semibold text-amber-800">Order Tertahan:</span>
+              {holdOrders.map((h) => (
+                <button
+                  key={h.id}
+                  type="button"
+                  onClick={() => restoreHoldOrder(h.id)}
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-white px-2.5 py-1 font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"
+                >
+                  {h.label} ({h.cart.reduce((s, c) => s + c.quantity, 0)} item)
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* Category Filter Chips */}
           {categories.length > 1 && (
             <div
@@ -693,7 +860,7 @@ export function PosTerminal({
                     key={product.id}
                     type="button"
                     disabled={outOfStock}
-                    onClick={() => addToCart(product)}
+                    onClick={() => handleProductTap(product)}
                     className={`flex min-h-[120px] flex-col justify-between rounded-xl border bg-white p-3.5 text-left shadow-xs transition hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer ${
                       outOfStock
                         ? "border-rose-200"
@@ -771,19 +938,32 @@ export function PosTerminal({
               : "hidden lg:block"
           }`}
         >
-          <CardHeader className="border-b border-slate-100 flex flex-row items-center justify-between space-y-0">
+          <CardHeader className="border-b border-slate-100 flex flex-row items-center justify-between gap-2 space-y-0">
             <CardTitle className="flex items-center gap-2">
               <ShoppingCart className="h-4 w-4 text-emerald-500" aria-hidden="true" />
               Keranjang Belanja
             </CardTitle>
-            <button
-              type="button"
-              onClick={() => setMobileCartOpen(false)}
-              aria-label="Tutup keranjang"
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 lg:hidden cursor-pointer"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <div className="flex items-center gap-1">
+              {cart.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={saveHoldOrder}
+                  className="h-8 text-xs"
+                >
+                  Tahan
+                </Button>
+              )}
+              <button
+                type="button"
+                onClick={() => setMobileCartOpen(false)}
+                aria-label="Tutup keranjang"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 lg:hidden cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </CardHeader>
           <CardContent className="pt-4">
             <form onSubmit={handleCheckout} className="space-y-4">
@@ -855,7 +1035,10 @@ export function PosTerminal({
                   <Select
                     id="pos-customer"
                     value={customerId}
-                    onChange={(e) => setCustomerId(e.target.value)}
+                    onChange={(e) => {
+                      setCustomerId(e.target.value);
+                      setPointsToRedeem("0");
+                    }}
                   >
                     <option value="">Pelanggan Umum</option>
                     {customers.map((c) => (
@@ -865,6 +1048,41 @@ export function PosTerminal({
                     ))}
                   </Select>
                 </div>
+
+                {loyaltySettings.enabled && selectedCustomerObj && availablePoints > 0 && (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5 space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-emerald-900">
+                        Tukar Poin Loyalitas ({availablePoints} pts)
+                      </span>
+                      {pointsDiscount > 0 && (
+                        <span className="font-bold text-emerald-700 tabular-nums">
+                          -{formatIDR(pointsDiscount)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="number"
+                        min={0}
+                        max={availablePoints}
+                        value={pointsToRedeem}
+                        onChange={(e) => setPointsToRedeem(e.target.value)}
+                        className="h-8 bg-white text-xs tabular-nums"
+                        aria-label="Jumlah poin yang ditukar"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 shrink-0 text-[11px]"
+                        onClick={() => setPointsToRedeem(String(availablePoints))}
+                      >
+                        Pakai Semua
+                      </Button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Payment Method */}
                 <div className="space-y-1">
