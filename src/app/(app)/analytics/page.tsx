@@ -8,10 +8,10 @@ import {
   isInventoryPurchaseExpense,
 } from "@/lib/finance";
 import { createClient } from "@/lib/supabase/server";
-import { formatIDR, toISODateString } from "@/lib/utils";
+import { formatIDR, getTimezoneDayRangeIso, toISODateString } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { Expense, Sale, SaleItem } from "@/types/database";
+import type { Expense, Product, Sale, SaleItem } from "@/types/database";
 
 export default async function AnalyticsPage({
   searchParams,
@@ -23,20 +23,27 @@ export default async function AnalyticsPage({
   const supabase = await createClient();
 
   const params = await searchParams;
+  const timeZone = business.timezone || "Asia/Jakarta";
   const now = new Date();
-  const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const todayStr = toISODateString(now, timeZone);
+  const firstOfMonthStr = `${todayStr.slice(0, 7)}-01`;
+  const d7 = new Date(now);
+  d7.setDate(d7.getDate() - 6);
+  const d30 = new Date(now);
+  d30.setDate(d30.getDate() - 29);
 
-  const fromDate = params.from ?? toISODateString(firstOfMonth);
-  const toDate = params.to ?? toISODateString(now);
+  const fromDate = params.from ?? firstOfMonthStr;
+  const toDate = params.to ?? todayStr;
+  const { startIso, endIso } = getTimezoneDayRangeIso(fromDate, toDate, timeZone);
 
-  const [{ data: salesData }, { data: saleItemsData }, { data: expensesData }] =
+  const [{ data: salesData }, { data: saleItemsData }, { data: expensesData }, { data: productsData }] =
     await Promise.all([
       supabase
         .from("sales")
         .select("id, status, subtotal, discount, total, total_cost, profit, payment_method, sold_at")
         .eq("business_id", business.id)
-        .gte("sold_at", `${fromDate}T00:00:00.000Z`)
-        .lte("sold_at", `${toDate}T23:59:59.999Z`),
+        .gte("sold_at", startIso)
+        .lte("sold_at", endIso),
       supabase
         .from("sale_items")
         .select("sale_id, product_name, quantity, unit_price, unit_cost, subtotal, profit")
@@ -47,11 +54,19 @@ export default async function AnalyticsPage({
         .eq("business_id", business.id)
         .gte("expense_date", fromDate)
         .lte("expense_date", toDate),
+      supabase
+        .from("products")
+        .select("id, name, stock, unit, sell_price, product_type, is_active")
+        .eq("business_id", business.id)
+        .eq("is_active", true),
     ]);
 
   const sales = (salesData ?? []) as Sale[];
   const rawSaleItems = (saleItemsData ?? []) as unknown as SaleItem[];
   const expenses = (expensesData ?? []) as Expense[];
+  const activeProducts = ((productsData ?? []) as unknown as Product[]).filter(
+    (p) => p.product_type !== "ingredient"
+  );
 
   const operatingExpenses = expenses.filter((e) => !isInventoryPurchaseExpense(e));
   const metrics = calculateProfitMetrics(sales, expenses);
@@ -66,13 +81,36 @@ export default async function AnalyticsPage({
   const totalProdProfit = topProducts.reduce((sum, p) => sum + p.profit, 0);
 
   const paymentBreakdown = new Map<string, { count: number; total: number }>();
+  const hourlyCounts = Array.from({ length: 24 }, (_, hour) => ({ hour, count: 0, total: 0 }));
   for (const s of sales) {
     if (s.status !== "completed") continue;
     const prev = paymentBreakdown.get(s.payment_method) ?? { count: 0, total: 0 };
     prev.count += 1;
     prev.total += Number(s.total || 0);
     paymentBreakdown.set(s.payment_method, prev);
+
+    const hourStr = new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      hour12: false,
+      timeZone,
+    }).format(new Date(s.sold_at));
+    const h = Number(hourStr);
+    if (Number.isInteger(h) && h >= 0 && h < 24) {
+      hourlyCounts[h].count += 1;
+      hourlyCounts[h].total += Number(s.total || 0);
+    }
   }
+  const activeHours = hourlyCounts.filter((h) => h.count > 0);
+  const maxHourCount = Math.max(1, ...activeHours.map((h) => h.count));
+  const peakHour = activeHours.reduce(
+    (best, cur) => (cur.count > (best?.count ?? 0) ? cur : best),
+    null as { hour: number; count: number; total: number } | null
+  );
+
+  const soldProductNames = new Set(topProducts.map((p) => p.productName.toLowerCase()));
+  const slowProducts = activeProducts.filter(
+    (p) => !soldProductNames.has(p.name.toLowerCase())
+  );
 
   return (
     <div className="space-y-6">
@@ -80,7 +118,7 @@ export default async function AnalyticsPage({
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Analisis Keuntungan</h1>
           <p className="text-sm text-slate-600">
-            Periode <strong>{fromDate}</strong> s/d <strong>{toDate}</strong> · Menggunakan harga & modal historis saat transaksi
+            Periode <strong>{fromDate}</strong> s/d <strong>{toDate}</strong> · Harga & modal historis saat transaksi
           </p>
         </div>
         <Link
@@ -90,6 +128,61 @@ export default async function AnalyticsPage({
           Lihat Laporan Periode Sama →
         </Link>
       </div>
+
+      {/* Interactive Date Filter */}
+      <Card>
+        <CardContent className="flex flex-col gap-3 pt-5 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-wrap gap-1.5 text-xs">
+            <Link
+              href={`/analytics?from=${todayStr}&to=${todayStr}`}
+              className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 font-semibold text-slate-700 hover:border-emerald-300"
+            >
+              Hari Ini
+            </Link>
+            <Link
+              href={`/analytics?from=${toISODateString(d7, timeZone)}&to=${todayStr}`}
+              className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 font-semibold text-slate-700 hover:border-emerald-300"
+            >
+              7 Hari
+            </Link>
+            <Link
+              href={`/analytics?from=${firstOfMonthStr}&to=${todayStr}`}
+              className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 font-semibold text-slate-700 hover:border-emerald-300"
+            >
+              Bulan Ini
+            </Link>
+            <Link
+              href={`/analytics?from=${toISODateString(d30, timeZone)}&to=${todayStr}`}
+              className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 font-semibold text-slate-700 hover:border-emerald-300"
+            >
+              30 Hari
+            </Link>
+          </div>
+          <form method="GET" action="/analytics" className="flex flex-wrap items-center gap-2 text-xs">
+            <input
+              type="date"
+              name="from"
+              defaultValue={fromDate}
+              aria-label="Dari tanggal"
+              className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-slate-900"
+            />
+            <span className="text-slate-400">s/d</span>
+            <input
+              type="date"
+              name="to"
+              defaultValue={toDate}
+              aria-label="Sampai tanggal"
+              className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-slate-900"
+            />
+            <button
+              type="submit"
+              className="h-9 rounded-lg bg-emerald-600 px-3.5 font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+            >
+              Terapkan
+            </button>
+          </form>
+        </CardContent>
+      </Card>
 
       {/* Margin Summary */}
       <div className="grid gap-4 sm:grid-cols-3">
@@ -263,6 +356,81 @@ export default async function AnalyticsPage({
                         style={{ width: `${Math.min(100, c.percentage)}%` }}
                       />
                     </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Peak Hours & Slow Products */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Jam Paling Ramai</CardTitle>
+            <CardDescription>
+              {peakHour
+                ? `Puncak transaksi pukul ${String(peakHour.hour).padStart(2, "0")}:00 (${peakHour.count} transaksi)`
+                : "Distribusi jam transaksi selesai"}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {activeHours.length === 0 ? (
+              <p className="py-6 text-center text-sm text-slate-500">
+                Belum ada transaksi pada periode ini.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {activeHours.map((h) => {
+                  const isPeak = peakHour?.hour === h.hour;
+                  return (
+                    <div key={h.hour} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-mono font-semibold text-slate-800">
+                          {String(h.hour).padStart(2, "0")}:00 – {String(h.hour).padStart(2, "0")}:59
+                        </span>
+                        <span className="tabular-nums text-slate-600">
+                          <strong className="text-slate-900">{h.count}</strong> struk · {formatIDR(h.total)}
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className={`h-full rounded-full ${isPeak ? "bg-amber-500" : "bg-emerald-500"}`}
+                          style={{ width: `${Math.max(6, (h.count / maxHourCount) * 100)}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Produk Lambat Laku</CardTitle>
+            <CardDescription>
+              Produk jualan aktif yang belum terjual pada periode ini ({slowProducts.length})
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {slowProducts.length === 0 ? (
+              <p className="py-6 text-center text-sm text-emerald-700 font-medium">
+                Mantap! Semua produk jualan aktif memiliki penjualan pada periode ini.
+              </p>
+            ) : (
+              <div className="max-h-72 space-y-2 overflow-y-auto">
+                {slowProducts.slice(0, 15).map((p) => (
+                  <div
+                    key={p.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs"
+                  >
+                    <span className="truncate font-semibold text-slate-900">{p.name}</span>
+                    <span className="shrink-0 tabular-nums text-slate-500">
+                      Stok: {p.stock} {p.unit}
+                    </span>
                   </div>
                 ))}
               </div>

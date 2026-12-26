@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDownCircle, ArrowUpCircle, Loader2, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { ArrowDownCircle, ArrowUpCircle, ClipboardList, Loader2, RefreshCw } from "lucide-react";
 import { formatDateTimeID } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -94,15 +95,26 @@ export function StockManager({
             Catat barang masuk, rusak, atau hasil hitung ulang agar stok selalu sesuai kenyataan.
           </p>
         </div>
-        {canAdjust && products.length > 0 && (
-          <a
-            href="#stock-adjust-form"
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 lg:hidden"
-          >
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            Sesuaikan Stok
-          </a>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {canAdjust && products.length > 0 && (
+            <Link
+              href="/stock/opname"
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <ClipboardList className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+              Opname Massal
+            </Link>
+          )}
+          {canAdjust && products.length > 0 && (
+            <a
+              href="#stock-adjust-form"
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 lg:hidden"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              Sesuaikan Stok
+            </a>
+          )}
+        </div>
       </div>
 
       <div className={canAdjust && products.length > 0 ? "grid gap-6 lg:grid-cols-12 lg:items-start" : ""}>

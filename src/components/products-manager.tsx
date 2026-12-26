@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useFeedback } from "@/components/ui/feedback-provider";
 import { DEFAULT_PAGE_SIZE, TablePagination } from "@/components/ui/table-pagination";
 import type { Product, ProductType, ProductVariant } from "@/types/database";
 
@@ -41,6 +42,7 @@ const emptyForm = {
 
 export function ProductsManager({ initialProducts, canEdit, businessId }: ProductsManagerProps) {
   const router = useRouter();
+  const { toast, confirm } = useFeedback();
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -260,14 +262,21 @@ export function ProductsManager({ initialProducts, canEdit, businessId }: Produc
   }
 
   async function handleDelete(id: string, name: string) {
-    if (!confirm(`Hapus produk "${name}"?`)) return;
+    const ok = await confirm({
+      title: `Hapus produk "${name}"?`,
+      description: "Produk yang dihapus tidak dapat muncul di Kasir lagi.",
+      confirmLabel: "Ya, Hapus",
+      destructive: true,
+    });
+    if (!ok) return;
     const res = await fetch(`/api/products/${id}`, { method: "DELETE" });
     if (res.ok) {
       setProducts((prev) => prev.filter((p) => p.id !== id));
+      toast.success(`Produk "${name}" berhasil dihapus.`);
       router.refresh();
     } else {
       const data = await res.json().catch(() => ({}));
-      alert(data.error ?? "Gagal menghapus produk");
+      toast.error(data.error ?? "Gagal menghapus produk.");
     }
   }
 

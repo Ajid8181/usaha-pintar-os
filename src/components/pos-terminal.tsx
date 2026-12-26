@@ -178,10 +178,16 @@ export function PosTerminal({
     );
   }
 
-  const subtotal = cart.reduce(
-    (sum, item) => sum + Number(item.product.sell_price) * item.quantity,
-    0
-  );
+  const subtotal = cart.reduce((sum, item) => {
+    const wholesaleActive =
+      item.product.wholesale_price != null &&
+      Number(item.product.wholesale_price) > 0 &&
+      item.quantity >= Number(item.product.wholesale_min_qty ?? 1);
+    const unitPrice = wholesaleActive
+      ? Number(item.product.wholesale_price)
+      : Number(item.product.sell_price);
+    return sum + unitPrice * item.quantity;
+  }, 0);
   const discountAmount = computeDiscountAmount(
     subtotal,
     discountType,

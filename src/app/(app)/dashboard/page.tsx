@@ -22,22 +22,58 @@ import {
 import { PAYMENT_LABELS } from "@/lib/pos-calc";
 import { canCreateSale } from "@/lib/rbac";
 import { createClient } from "@/lib/supabase/server";
-import { formatDateTimeID, formatIDR } from "@/lib/utils";
+import { formatDateTimeID, formatIDR, getTimezoneDayRangeIso, toISODateString } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Expense, Product, Sale, SaleItem } from "@/types/database";
 
-export default async function DashboardPage() {
+type DashboardPeriod = "today" | "7d" | "30d" | "month";
+
+const DASHBOARD_PERIOD_LABELS: Record<DashboardPeriod, string> = {
+  today: "Hari Ini",
+  "7d": "7 Hari",
+  "30d": "30 Hari",
+  month: "Bulan Ini",
+};
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ period?: string }>;
+}) {
   const ctx = await getActiveBusinessContext({ requireBusiness: true });
   const business = ctx.activeBusiness!;
   const role = ctx.role!;
   const timeZone = business.timezone || "Asia/Jakarta";
   const supabase = await createClient();
 
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-  const sinceIso = thirtyDaysAgo.toISOString();
-  const sinceDate = sinceIso.slice(0, 10);
+  const resolvedParams = await searchParams;
+  const period: DashboardPeriod =
+    resolvedParams.period === "today" ||
+    resolvedParams.period === "7d" ||
+    resolvedParams.period === "month"
+      ? resolvedParams.period
+      : "30d";
+
+  const now = new Date();
+  const todayStr = toISODateString(now, timeZone);
+  const d7 = new Date(now);
+  d7.setDate(d7.getDate() - 6);
+  const d30 = new Date(now);
+  d30.setDate(d30.getDate() - 29);
+
+  const fromDate =
+    period === "today"
+      ? todayStr
+      : period === "7d"
+      ? toISODateString(d7, timeZone)
+      : period === "month"
+      ? `${todayStr.slice(0, 7)}-01`
+      : toISODateString(d30, timeZone);
+
+  const { startIso: sinceIso, endIso } = getTimezoneDayRangeIso(fromDate, todayStr, timeZone);
+  const sinceDate = fromDate;
+  const periodLabel = DASHBOARD_PERIOD_LABELS[period];
 
   const [
     { data: salesData },
@@ -50,6 +86,7 @@ export default async function DashboardPage() {
       .select("id, invoice_number, sold_at, payment_method, status, subtotal, discount, total, total_cost, profit, customers(id, name, phone)")
       .eq("business_id", business.id)
       .gte("sold_at", sinceIso)
+      .lte("sold_at", endIso)
       .order("sold_at", { ascending: false }),
     supabase
       .from("sale_items")
@@ -170,10 +207,34 @@ export default async function DashboardPage() {
               </div>
             </div>
 
-            {/* Hero Glass Net Profit Card */}
+            {/* Period Quick Filter */}
+      {!isBrandNew && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-medium text-slate-500">
+            Menampilkan ringkasan periode <strong className="text-slate-900">{periodLabel}</strong>
+          </p>
+          <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1 text-xs">
+            {(["today", "7d", "30d", "month"] as DashboardPeriod[]).map((p) => (
+              <Link
+                key={p}
+                href={`/dashboard?period=${p}`}
+                className={`rounded-lg px-3 py-1.5 font-semibold transition ${
+                  period === p
+                    ? "bg-emerald-500 text-emerald-950 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {DASHBOARD_PERIOD_LABELS[p]}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Hero Glass Net Profit Card */}
             <div className="rounded-[22px] border border-white/15 bg-white/10 p-5 backdrop-blur-xl min-w-[260px] sm:min-w-[300px] space-y-3">
               <div className="flex items-center justify-between text-xs text-emerald-100/80">
-                <span>Untung Bersih (30 Hari)</span>
+                <span>Untung Bersih ({periodLabel})</span>
                 <span className="rounded-full bg-emerald-400/20 px-2.5 py-0.5 font-semibold text-emerald-200 tabular-nums">
                   Margin {metrics.netMarginPct.toFixed(1)}%
                 </span>
@@ -211,7 +272,7 @@ export default async function DashboardPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-xs text-slate-500">30 hari terakhir setelah diskon</p>
+            <p className="text-xs text-slate-500">Periode {periodLabel} setelah diskon</p>
           </CardContent>
         </Card>
 
@@ -347,7 +408,7 @@ export default async function DashboardPage() {
               <Wallet className="h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true" />
               Metode Pembayaran
             </CardTitle>
-            <CardDescription>Distribusi 30 hari terakhir</CardDescription>
+            <CardDescription>Distribusi periode {periodLabel}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2.5">
             {paymentBreakdown.size === 0 ? (

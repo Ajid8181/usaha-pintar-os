@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Boxes,
+  Calculator,
   FileSpreadsheet,
   LayoutDashboard,
   Loader2,
@@ -172,6 +173,7 @@ export function AppShell({
       badge: lowStockCount > 0 ? `${lowStockCount} menipis` : null,
     },
     { href: "/sales", label: "Penjualan", icon: Receipt, show: true, badge: null },
+    { href: "/shifts", label: "Shift Kasir", icon: Calculator, show: canCreateSale(role), badge: null },
     { href: "/expenses", label: "Pengeluaran", icon: Wallet, show: true, badge: null },
     { href: "/customers", label: "Pelanggan", icon: Users, show: true, badge: null },
     { href: "/reports", label: "Laporan", icon: FileSpreadsheet, show: true, badge: null },

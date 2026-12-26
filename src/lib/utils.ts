@@ -61,3 +61,25 @@ export function toISODateString(
     timeZone,
   }).format(date);
 }
+
+/**
+ * Returns UTC offset string for supported Indonesian business timezones.
+ * Prevents 00:00–06:59 WIB/WITA/WIT sales from falling into the wrong day.
+ */
+export function getTimezoneOffsetString(timeZone: string = APP_TIMEZONE): string {
+  if (timeZone === "Asia/Makassar") return "+08:00";
+  if (timeZone === "Asia/Jayapura") return "+09:00";
+  return "+07:00";
+}
+
+export function getTimezoneDayRangeIso(
+  fromDate: string,
+  toDate: string,
+  timeZone: string = APP_TIMEZONE
+): { startIso: string; endIso: string } {
+  const offset = getTimezoneOffsetString(timeZone);
+  return {
+    startIso: new Date(`${fromDate}T00:00:00.000${offset}`).toISOString(),
+    endIso: new Date(`${toDate}T23:59:59.999${offset}`).toISOString(),
+  };
+}

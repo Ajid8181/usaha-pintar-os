@@ -1,4 +1,5 @@
 import { AppShell } from "@/components/app-shell";
+import { FeedbackProvider } from "@/components/ui/feedback-provider";
 import { getActiveBusinessContext } from "@/lib/business-context";
 import { createClient } from "@/lib/supabase/server";
 
@@ -25,16 +26,18 @@ export default async function AuthenticatedAppLayout({
   ).length;
 
   return (
-    <AppShell
-      userEmail={ctx.user.email}
-      userName={ctx.profile?.full_name ?? ctx.user.email}
-      userAvatarUrl={ctx.profile?.avatar_url ?? null}
-      activeBusiness={ctx.activeBusiness}
-      role={ctx.role}
-      memberships={ctx.memberships}
-      lowStockCount={lowStockCount}
-    >
-      {children}
-    </AppShell>
+    <FeedbackProvider>
+      <AppShell
+        userEmail={ctx.user.email}
+        userName={ctx.profile?.full_name ?? ctx.user.email}
+        userAvatarUrl={ctx.profile?.avatar_url ?? null}
+        activeBusiness={ctx.activeBusiness}
+        role={ctx.role}
+        memberships={ctx.memberships}
+        lowStockCount={lowStockCount}
+      >
+        {children}
+      </AppShell>
+    </FeedbackProvider>
   );
 }

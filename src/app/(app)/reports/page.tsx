@@ -5,7 +5,7 @@ import {
   isInventoryPurchaseExpense,
 } from "@/lib/finance";
 import { createClient } from "@/lib/supabase/server";
-import { toISODateString } from "@/lib/utils";
+import { getTimezoneDayRangeIso, toISODateString } from "@/lib/utils";
 import { FinancialReportsView } from "@/components/financial-reports-view";
 import type { Expense, Sale } from "@/types/database";
 
@@ -19,19 +19,22 @@ export default async function ReportsPage({
   const supabase = await createClient();
 
   const params = await searchParams;
+  const timeZone = business.timezone || "Asia/Jakarta";
   const now = new Date();
-  const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const todayStr = toISODateString(now, timeZone);
+  const firstOfMonthStr = `${todayStr.slice(0, 7)}-01`;
 
-  const fromDate = params.from ?? toISODateString(firstOfMonth);
-  const toDate = params.to ?? toISODateString(now);
+  const fromDate = params.from ?? firstOfMonthStr;
+  const toDate = params.to ?? todayStr;
+  const { startIso, endIso } = getTimezoneDayRangeIso(fromDate, toDate, timeZone);
 
   const [{ data: salesData }, { data: expensesData }] = await Promise.all([
     supabase
       .from("sales")
       .select("status, subtotal, discount, total, total_cost, profit, sold_at")
       .eq("business_id", business.id)
-      .gte("sold_at", `${fromDate}T00:00:00.000Z`)
-      .lte("sold_at", `${toDate}T23:59:59.999Z`),
+      .gte("sold_at", startIso)
+      .lte("sold_at", endIso),
     supabase
       .from("expenses")
       .select("*")

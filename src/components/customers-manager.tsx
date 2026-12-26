@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useFeedback } from "@/components/ui/feedback-provider";
 import { DEFAULT_PAGE_SIZE, TablePagination } from "@/components/ui/table-pagination";
 import type { Customer } from "@/types/database";
 
@@ -25,6 +26,7 @@ export function CustomersManager({
   canDelete,
 }: CustomersManagerProps) {
   const router = useRouter();
+  const { toast, confirm } = useFeedback();
   const [customers, setCustomers] = useState<Customer[]>(initialCustomers);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -82,11 +84,20 @@ export function CustomersManager({
   }
 
   async function handleDelete(id: string, custName: string) {
-    if (!confirm(`Hapus data pelanggan "${custName}"?`)) return;
+    const ok = await confirm({
+      title: `Hapus pelanggan "${custName}"?`,
+      description: "Data pelanggan ini akan dihapus dari daftar aktif.",
+      confirmLabel: "Ya, Hapus",
+      destructive: true,
+    });
+    if (!ok) return;
     const res = await fetch(`/api/customers/${id}`, { method: "DELETE" });
     if (res.ok) {
       setCustomers((prev) => prev.filter((c) => c.id !== id));
+      toast.success(`Pelanggan "${custName}" berhasil dihapus.`);
       router.refresh();
+    } else {
+      toast.error("Gagal menghapus pelanggan.");
     }
   }
 
