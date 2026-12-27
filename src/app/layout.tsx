@@ -62,6 +62,9 @@ export const metadata: Metadata = {
       "Tahu untung bersih usahamu tiap hari dari HP. Mudah dipakai untuk warung, retail, kedai kopi, hingga multi-cabang.",
     images: ["/logo.png"],
   },
+  verification: {
+    google: "ebM1m1u1yqPAuyDH1Kq5ZwsLqdI1CPrXFneLtRGhe5Q",
+  },
   manifest: "/manifest.webmanifest",
 };
 
