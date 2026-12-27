@@ -63,7 +63,7 @@ export const metadata: Metadata = {
     images: ["/logo.png"],
   },
   verification: {
-    google: "ebM1m1u1yqPAuyDH1Kq5ZwsLqdI1CPrXFneLtRGhe5Q",
+    google: "LKecesHa0HNjrBa-Osl64SZkTf-yJ4n4aCSgeS_HuS8",
   },
   manifest: "/manifest.webmanifest",
 };
