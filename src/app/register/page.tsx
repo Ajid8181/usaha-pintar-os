@@ -3,7 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand-logo";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { GoogleAuthButton } from "@/components/google-auth-button";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
 import { toUserErrorMessage } from "@/lib/error-messages";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -104,41 +106,61 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-md space-y-6">
+    <div className="relative min-h-screen flex items-center justify-center px-4 py-12">
+      <div className="fixed right-4 top-4 z-20">
+        <ThemeToggle />
+      </div>
+
+      <div className="w-full max-w-md space-y-6 animate-pop-in">
         <div className="flex flex-col items-center text-center">
           <Link href="/" className="flex items-center">
             <BrandLogo className="h-10 w-auto object-contain" sizes="180px" priority />
           </Link>
-          <p className="mt-2 text-sm text-slate-600">
+          <p className="mt-2.5 text-sm text-slate-600">
             Buat akun gratis dan mulai rapi mencatat usaha hari ini
           </p>
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Daftar Akun Baru</CardTitle>
+        <Card className="glass-card overflow-hidden">
+          <CardHeader className="space-y-1 pb-4">
+            <CardTitle className="text-xl font-bold tracking-tight">Daftar Akun Baru</CardTitle>
             <CardDescription>Cukup 1 menit untuk mulai menggunakan aplikasi</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
+            {error && (
+              <div
+                role="alert"
+                id="register-error"
+                className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
+              >
+                {error}
+              </div>
+            )}
+            {successMsg && (
+              <div
+                role="status"
+                className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800"
+              >
+                {successMsg}
+              </div>
+            )}
+
+            <GoogleAuthButton
+              label="Daftar cepat dengan Google"
+              nextPath="/onboarding"
+              onError={setError}
+              disabled={loading}
+            />
+
+            <div className="relative flex items-center py-0.5">
+              <div className="flex-1 border-t border-slate-200" />
+              <span className="px-3 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                atau daftar dengan email
+              </span>
+              <div className="flex-1 border-t border-slate-200" />
+            </div>
+
             <form onSubmit={handleSubmit} className="space-y-4">
-              {error && (
-                <div
-                  role="alert"
-                  id="register-error"
-                  className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
-                >
-                  {error}
-                </div>
-              )}
-              {successMsg && (
-                <div
-                  role="status"
-                  className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800"
-                >
-                  {successMsg}
-                </div>
-              )}
 
               <div className="space-y-1.5">
                 <Label htmlFor="fullName">Nama Lengkap</Label>
@@ -249,13 +271,13 @@ export default function RegisterPage() {
                 </span>
               </label>
 
-              <Button type="submit" className="w-full h-11" disabled={loading}>
+              <Button type="submit" className="btn-emerald-grad w-full h-11 rounded-xl border-0" disabled={loading}>
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 {loading ? "Mendaftarkan..." : "Daftar Gratis Sekarang"}
               </Button>
             </form>
 
-            <p className="mt-5 text-center text-sm text-slate-600">
+            <p className="pt-1 text-center text-sm text-slate-600">
               Sudah punya akun?{" "}
               <Link href="/login" className="font-semibold text-emerald-700 hover:underline">
                 Masuk
@@ -263,6 +285,11 @@ export default function RegisterPage() {
             </p>
           </CardContent>
         </Card>
+
+        <p className="flex items-center justify-center gap-1.5 text-xs text-slate-500">
+          <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+          Gratis mulai dipakai · Privasi sesuai UU PDP
+        </p>
       </div>
     </div>
   );
