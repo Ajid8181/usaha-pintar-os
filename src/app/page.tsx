@@ -84,7 +84,7 @@ const FAQS = [
 ];
 
 const SITE_URL =
-  process.env.NEXT_PUBLIC_APP_URL || "https://usaha-pintar-os.vercel.app";
+  process.env.NEXT_PUBLIC_APP_URL || "https://usahapintaros.vercel.app";
 
 const jsonLd = [
   {

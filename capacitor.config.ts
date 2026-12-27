@@ -6,11 +6,11 @@ const config: CapacitorConfig = {
   webDir: "android-web",
   backgroundColor: "#04120d",
   server: {
-    url: "https://usaha-pintar-os.vercel.app/dashboard",
+    url: "https://usahapintaros.vercel.app/dashboard",
     cleartext: false,
     androidScheme: "https",
     allowNavigation: [
-      "usaha-pintar-os.vercel.app",
+      "usahapintaros.vercel.app",
       "*.supabase.co",
       "*.google.com",
       "accounts.google.com",
