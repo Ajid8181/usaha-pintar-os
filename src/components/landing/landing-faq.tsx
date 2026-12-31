@@ -12,7 +12,7 @@ export function LandingFaq({ items }: { items: FaqItem[] }) {
   const [openIdx, setOpenIdx] = useState<number | null>(0);
 
   return (
-    <div className="divide-y landing-hairline border-y landing-hairline">
+    <div className="divide-y lp-border border-y lp-border">
       {items.map((item, idx) => {
         const isOpen = openIdx === idx;
         const panelId = `faq-panel-${idx}`;
@@ -23,23 +23,21 @@ export function LandingFaq({ items }: { items: FaqItem[] }) {
               aria-expanded={isOpen}
               aria-controls={panelId}
               onClick={() => setOpenIdx(isOpen ? null : idx)}
-              className="flex w-full items-center justify-between gap-4 py-5 text-left transition-colors hover:text-emerald-500 cursor-pointer"
+              className="flex w-full items-center justify-between gap-6 py-5 text-left transition-colors duration-150 hover:opacity-80 cursor-pointer"
             >
-              <span className="text-base font-bold tracking-tight sm:text-[17px]">
+              <span className="text-[16px] font-medium lp-ink sm:text-[17px]">
                 {item.q}
               </span>
-              <span
+              <Plus
                 aria-hidden="true"
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full landing-surface-subtle transition-transform duration-300 ${
-                  isOpen ? "rotate-45 text-emerald-500" : "landing-muted"
+                className={`h-4 w-4 shrink-0 stroke-[1.5] lp-muted transition-transform duration-200 ease-out ${
+                  isOpen ? "rotate-45" : ""
                 }`}
-              >
-                <Plus className="h-4 w-4" />
-              </span>
+              />
             </button>
             <div id={panelId} data-open={isOpen} className="faq-content-grid">
               <div className="faq-content-inner">
-                <p className="pb-5 pr-8 text-sm leading-relaxed landing-muted sm:text-[15px]">
+                <p className="max-w-2xl pb-6 text-[15px] leading-relaxed lp-ink-2">
                   {item.a}
                 </p>
               </div>

@@ -14,59 +14,59 @@ const ROLES: RoleSpec[] = [
   {
     id: "owner",
     label: "Pemilik",
-    summary: "Kendali penuh seluruh cabang, tim, laporan keuangan, backup, dan penghapusan bisnis.",
+    summary: "Akses penuh untuk seluruh cabang, pengaturan usaha, tim, backup, dan penghapusan bisnis.",
     permissions: [
-      { name: "Kasir & pelanggan", allowed: true },
-      { name: "Produk, resep & stok", allowed: true },
-      { name: "Batalkan transaksi + alasan", allowed: true },
-      { name: "Pengeluaran & laporan", allowed: true },
-      { name: "Kelola tim & hapus bisnis", allowed: true },
+      { name: "Catat penjualan dan pelanggan", allowed: true },
+      { name: "Kelola produk, resep, dan stok", allowed: true },
+      { name: "Batalkan transaksi dengan alasan", allowed: true },
+      { name: "Kelola pengeluaran dan laporan", allowed: true },
+      { name: "Kelola tim dan hapus bisnis", allowed: true },
     ],
   },
   {
     id: "admin",
     label: "Admin",
-    summary: "Mengurus operasional harian, pengaturan usaha, dan undang tim (tidak bisa menyentuh Pemilik).",
+    summary: "Mengurus operasional harian, pengaturan toko, dan undangan staf tanpa bisa mengubah akun Pemilik.",
     permissions: [
-      { name: "Kasir & pelanggan", allowed: true },
-      { name: "Produk, resep & stok", allowed: true },
-      { name: "Batalkan transaksi + alasan", allowed: true },
-      { name: "Pengeluaran & laporan", allowed: true },
+      { name: "Catat penjualan dan pelanggan", allowed: true },
+      { name: "Kelola produk, resep, dan stok", allowed: true },
+      { name: "Batalkan transaksi dengan alasan", allowed: true },
+      { name: "Kelola pengeluaran dan laporan", allowed: true },
       { name: "Hapus bisnis utama", allowed: false },
     ],
   },
   {
     id: "manager",
     label: "Manajer",
-    summary: "Fokus menjaga stok, harga, pembatalan transaksi, pengeluaran, dan analisis toko.",
+    summary: "Menjaga stok barang, harga jual, pembatalan transaksi, pengeluaran, dan laporan analisis.",
     permissions: [
-      { name: "Kasir & pelanggan", allowed: true },
-      { name: "Produk, resep & stok", allowed: true },
-      { name: "Batalkan transaksi + alasan", allowed: true },
-      { name: "Pengeluaran & laporan", allowed: true },
-      { name: "Kelola tim & pengaturan toko", allowed: false },
+      { name: "Catat penjualan dan pelanggan", allowed: true },
+      { name: "Kelola produk, resep, dan stok", allowed: true },
+      { name: "Batalkan transaksi dengan alasan", allowed: true },
+      { name: "Kelola pengeluaran dan laporan", allowed: true },
+      { name: "Kelola tim dan pengaturan toko", allowed: false },
     ],
   },
   {
     id: "cashier",
     label: "Kasir",
-    summary: "Cepat melayani pembeli dan mencatat pelanggan, tanpa bisa membatalkan struk atau mengubah harga.",
+    summary: "Melayani transaksi dan data pelanggan tanpa akses membatalkan struk atau mengubah harga.",
     permissions: [
-      { name: "Kasir & cetak/kirim struk", allowed: true },
-      { name: "Catat pelanggan & hutang", allowed: true },
+      { name: "Catat penjualan, cetak, dan WhatsApp", allowed: true },
+      { name: "Catat pelanggan dan piutang", allowed: true },
       { name: "Batalkan transaksi", allowed: false },
-      { name: "Ubah harga / hapus produk", allowed: false },
-      { name: "Kelola tim & pengaturan", allowed: false },
+      { name: "Ubah harga atau hapus produk", allowed: false },
+      { name: "Kelola tim dan pengaturan", allowed: false },
     ],
   },
   {
     id: "viewer",
     label: "Pengamat",
-    summary: "Mode baca-saja untuk memantau omzet, stok, dan laporan tanpa risiko perubahan tidak sengaja.",
+    summary: "Mode baca-saja untuk memantau ringkasan omzet, stok, dan laporan keuangan.",
     permissions: [
-      { name: "Lihat ringkasan & laporan", allowed: true },
+      { name: "Lihat ringkasan dan laporan", allowed: true },
       { name: "Pantau stok barang", allowed: true },
-      { name: "Buat / batalkan transaksi", allowed: false },
+      { name: "Buat atau batalkan transaksi", allowed: false },
       { name: "Tambah produk atau biaya", allowed: false },
       { name: "Ubah pengaturan usaha", allowed: false },
     ],
@@ -78,11 +78,11 @@ export function LandingRoleMatrix() {
   const active = ROLES.find((r) => r.id === selectedId) ?? ROLES[0];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div
         role="tablist"
         aria-label="Pilih peran tim"
-        className="flex flex-wrap gap-2"
+        className="flex flex-wrap gap-1 border-b lp-border"
       >
         {ROLES.map((role) => {
           const isSelected = role.id === selectedId;
@@ -93,42 +93,49 @@ export function LandingRoleMatrix() {
               role="tab"
               aria-selected={isSelected}
               onClick={() => setSelectedId(role.id)}
-              className={`press-scale rounded-full px-4 py-1.5 text-xs font-bold transition cursor-pointer ${
-                isSelected
-                  ? "bg-emerald-500 text-emerald-950 shadow-xs"
-                  : "landing-surface-subtle landing-muted hover:text-emerald-500"
+              className={`relative px-4 py-3 text-[14px] transition-colors duration-150 cursor-pointer ${
+                isSelected ? "lp-ink font-medium" : "lp-muted hover:opacity-80"
               }`}
             >
               {role.label}
+              {isSelected && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-0 h-[2px]"
+                  style={{ backgroundColor: "var(--lp-accent)" }}
+                />
+              )}
             </button>
           );
         })}
       </div>
 
-      <div key={active.id} className="grid gap-5 md:grid-cols-12 md:items-center animate-pop-in">
-        <div className="md:col-span-5 space-y-2">
-          <p className="font-mono text-[11px] font-bold uppercase tracking-wider landing-accent-ink">
-            Peran Aktif · {active.label}
-          </p>
-          <p className="text-sm leading-relaxed landing-muted">{active.summary}</p>
+      <div key={active.id} className="grid gap-8 md:grid-cols-12 md:items-start">
+        <div className="space-y-2 md:col-span-5">
+          <p className="font-mono text-[12px] lp-muted">Peran {active.label}</p>
+          <p className="text-[15px] leading-relaxed lp-ink-2">{active.summary}</p>
         </div>
 
-        <ul className="grid gap-2 sm:grid-cols-2 md:col-span-7">
+        <ul className="divide-y lp-border border-y lp-border md:col-span-7">
           {active.permissions.map((perm) => (
             <li
               key={perm.name}
-              className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold ${
-                perm.allowed
-                  ? "border border-emerald-500/25 bg-emerald-500/10"
-                  : "landing-surface-subtle opacity-65"
-              }`}
+              className="flex h-11 items-center justify-between gap-4 text-[14px]"
             >
-              {perm.allowed ? (
-                <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" aria-hidden="true" />
-              ) : (
-                <Minus className="h-3.5 w-3.5 shrink-0 landing-muted" aria-hidden="true" />
-              )}
-              <span>{perm.name}</span>
+              <span className={perm.allowed ? "lp-ink" : "lp-muted"}>{perm.name}</span>
+              <span className="flex shrink-0 items-center gap-2 font-mono text-[12px]">
+                {perm.allowed ? (
+                  <>
+                    <Check className="h-4 w-4 stroke-[1.5] lp-accent-ink" aria-hidden="true" />
+                    <span className="lp-accent-ink">Diizinkan</span>
+                  </>
+                ) : (
+                  <>
+                    <Minus className="h-4 w-4 stroke-[1.5] lp-muted" aria-hidden="true" />
+                    <span className="lp-muted">Ditolak</span>
+                  </>
+                )}
+              </span>
             </li>
           ))}
         </ul>
