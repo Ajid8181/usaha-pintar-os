@@ -14,6 +14,16 @@ function SectionFallback({ id, title }: { id: string; title: string }) {
   );
 }
 
+const DynamicHighlightsBento = dynamic(
+  () =>
+    import("@/components/landing/landing-highlights-bento").then(
+      (m) => m.LandingHighlightsBento
+    ),
+  {
+    loading: () => <SectionFallback id="sorotan" title="Sorotan sekilas" />,
+  }
+);
+
 const DynamicDayStory = dynamic(
   () => import("@/components/landing/landing-day-story").then((m) => m.LandingDayStory),
   {
@@ -110,6 +120,12 @@ const DynamicClosingReceipt = dynamic(
 export function LandingBelowFold() {
   return (
     <>
+      <LandingErrorBoundary
+        fallback={<SectionFallback id="sorotan" title="Sorotan sekilas" />}
+      >
+        <DynamicHighlightsBento />
+      </LandingErrorBoundary>
+
       <LandingErrorBoundary
         fallback={
           <SectionFallback
