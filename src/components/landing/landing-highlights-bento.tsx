@@ -131,8 +131,8 @@ export function LandingHighlightsBento() {
               </p>
             </div>
 
-            <div className="px-4 pb-4 sm:px-5 sm:pb-5">
-              <div className="overflow-hidden rounded-[8px] border border-[#142033]/12 bg-[#04120D]">
+            <div className="flex flex-1 items-center px-4 pb-4 sm:px-5 sm:pb-5">
+              <div className="w-full overflow-hidden rounded-[8px] border border-[#142033]/12 bg-[#04120D]">
                 <Image
                   src={tile.src}
                   alt={tile.alt}
