@@ -5,6 +5,7 @@ import { useMotionCapabilities } from "@/lib/landing-motion";
 
 const SECTION_MARKERS = [
   { id: "hero", label: "Struk pertama" },
+  { id: "sorotan", label: "Sorotan" },
   { id: "sehari", label: "Sehari di kedaimu" },
   { id: "kalkulator", label: "Hitung untung" },
   { id: "laporan", label: "Laporan" },
