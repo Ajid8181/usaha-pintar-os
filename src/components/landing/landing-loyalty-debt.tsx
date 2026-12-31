@@ -18,20 +18,20 @@ export function LandingLoyaltyDebt() {
   return (
     <section
       id="pelanggan"
-      className="lp-anchor mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-24 lg:px-8"
+      className="lp-anchor lp-section-space mx-auto max-w-6xl px-4 sm:px-6 lg:px-8"
     >
-      <div className="max-w-2xl space-y-3">
+      <div className="max-w-3xl space-y-4">
         <h2 className="lp-section-title text-[#142033]">
           Poin pelanggan dan buku bon dalam satu tempat
         </h2>
-        <p className="text-[16px] leading-relaxed text-[#475569]">
+        <p className="lp-body-copy text-[#475569]">
           Simpan riwayat belanja pelanggan tetap, aktifkan poin loyalitas di Pengaturan, dan catat cicilan piutang lengkap dengan pengingat WhatsApp.
         </p>
       </div>
 
       <div className="mt-10 grid gap-6 lg:grid-cols-2">
         {/* Loyalty Stamp Card */}
-        <div className="flex flex-col justify-between rounded-[10px] border border-[#142033]/14 bg-white p-6">
+        <div className="lp-surface-card flex flex-col justify-between p-6">
           <div>
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -96,7 +96,7 @@ export function LandingLoyaltyDebt() {
         </div>
 
         {/* Debt / Piutang Stamp Card */}
-        <div className="relative flex flex-col justify-between overflow-hidden rounded-[10px] border border-[#142033]/14 bg-white p-6">
+        <div className="lp-surface-card relative flex flex-col justify-between overflow-hidden p-6">
           <div>
             <div className="flex items-start justify-between gap-3">
               <div>

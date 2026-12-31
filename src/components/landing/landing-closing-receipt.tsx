@@ -25,7 +25,7 @@ export function LandingClosingReceipt() {
         {
           y: isMobile ? 8 : 14,
           rotate: isMobile ? 0 : -0.6,
-          duration: 0.55,
+          duration: 0.7,
           ease: MOTION_EASE,
           scrollTrigger: {
             trigger: sectionRef.current,
@@ -42,7 +42,7 @@ export function LandingClosingReceipt() {
     <section
       id="penutup"
       ref={sectionRef}
-      className="lp-anchor bg-[#142033] px-4 py-20 sm:px-6 sm:py-24"
+      className="lp-anchor lp-section-space bg-[#142033] px-4 sm:px-6"
     >
       <div className="mx-auto max-w-xl">
         {/* Top half of receipt */}

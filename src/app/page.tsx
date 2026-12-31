@@ -134,7 +134,7 @@ export default function LandingPage() {
                 Tahu untung bersih usahamu tiap hari
               </h1>
 
-              <p className="max-w-xl text-[17px] leading-[1.6] text-[#475569] sm:text-[19px]">
+              <p className="lp-body-copy text-[#475569]">
                 Aplikasi kasir UMKM untuk mencatat penjualan, stok kedai kopi atau warung, dan untung bersih langsung dari HP Android biasa.
               </p>
 
@@ -175,7 +175,7 @@ export default function LandingPage() {
         {/* 9. FAQ */}
         <section
           id="faq"
-          className="lp-anchor mx-auto max-w-3xl px-4 py-20 sm:px-6 sm:py-24"
+          className="lp-anchor lp-section-space mx-auto max-w-3xl px-4 sm:px-6"
         >
           <div className="mb-10 space-y-3">
             <h2 className="lp-section-title text-[#142033]">

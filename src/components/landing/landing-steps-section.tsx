@@ -42,7 +42,7 @@ export function LandingStepsSection() {
           { scaleX: 0 },
           {
             scaleX: 1,
-            duration: 0.7,
+            duration: 0.75,
             ease: MOTION_EASE,
             scrollTrigger: {
               trigger: sectionRef.current,
@@ -58,7 +58,7 @@ export function LandingStepsSection() {
           { scaleY: 0 },
           {
             scaleY: 1,
-            duration: 0.7,
+            duration: 0.75,
             ease: MOTION_EASE,
             scrollTrigger: {
               trigger: sectionRef.current,
@@ -76,14 +76,14 @@ export function LandingStepsSection() {
     <section
       id="mulai"
       ref={sectionRef}
-      className="lp-anchor border-y border-[#142033]/12 bg-white py-20 sm:py-24"
+      className="lp-anchor lp-section-space border-y border-[#142033]/14 bg-white"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="max-w-2xl space-y-3">
+        <div className="max-w-3xl space-y-4">
           <h2 className="lp-section-title text-[#142033]">
             Mulai dalam tiga langkah
           </h2>
-          <p className="text-[16px] leading-relaxed text-[#475569]">
+          <p className="lp-body-copy text-[#475569]">
             Dari pendaftaran sampai transaksi pertama bisa selesai dalam hitungan menit lewat HP.
           </p>
         </div>
@@ -136,7 +136,7 @@ export function LandingStepsSection() {
         </div>
 
         {/* Android Home Screen Install Hint */}
-        <div className="mt-12 flex items-start gap-3 rounded-[8px] border border-[#142033]/14 bg-[#F2F6F4] p-4 sm:p-5">
+        <div className="mt-12 flex items-start gap-3 rounded-[12px] border border-[#142033]/14 bg-[#F2F6F4] p-5">
           <Smartphone
             className="mt-0.5 h-5 w-5 shrink-0 stroke-[1.75] text-[#047857]"
             aria-hidden="true"

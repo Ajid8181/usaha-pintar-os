@@ -31,22 +31,22 @@ export function LandingIdempotencyDemo() {
   return (
     <section
       id="aman"
-      className="lp-anchor mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-24 lg:px-8"
+      className="lp-anchor lp-section-space mx-auto max-w-6xl px-4 sm:px-6 lg:px-8"
     >
       <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
         <div className="space-y-4 lg:col-span-5">
           <h2 className="lp-section-title text-[#142033]">
             Tetap satu transaksi saat sinyal putus-nyambung
           </h2>
-          <p className="text-[16px] leading-relaxed text-[#475569]">
+          <p className="lp-body-copy text-[#475569]">
             Saat antrean ramai dan jari mengetuk tombol Bayar dua kali, aplikasi langsung mengenali kalau itu pesanan yang sama supaya penjualan dan stok produk utama tidak tercatat ganda.
           </p>
-          <p className="text-[13px] text-[#475569]">
+          <p className="text-[14px] text-[#475569] max-w-[60ch]">
             Pengaman transaksi ganda berjalan otomatis di server untuk penjualan dan stok produk utama.
           </p>
         </div>
 
-        <div className="rounded-[10px] border border-[#142033]/14 bg-white p-5 sm:p-7 lg:col-span-7">
+        <div className="lp-surface-card p-5 sm:p-7 lg:col-span-7">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#142033]/12 pb-4">
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-[14px] font-semibold text-[#142033]">

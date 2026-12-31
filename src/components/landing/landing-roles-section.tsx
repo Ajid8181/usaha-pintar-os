@@ -68,14 +68,14 @@ export function LandingRolesSection() {
   return (
     <section
       id="peran"
-      className="lp-anchor border-y border-[#142033]/12 bg-white py-20 sm:py-24"
+      className="lp-anchor lp-section-space border-y border-[#142033]/14 bg-white"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="max-w-2xl space-y-3">
+        <div className="max-w-3xl space-y-4">
           <h2 className="lp-section-title text-[#142033]">
             Atur siapa boleh apa di toko kamu
           </h2>
-          <p className="text-[16px] leading-relaxed text-[#475569]">
+          <p className="lp-body-copy text-[#475569]">
             Lima peran anggota menjaga agar kasir fokus melayani pelanggan sementara pengaturan harga, pembatalan, dan laporan tetap di tangan yang tepat.
           </p>
         </div>
