@@ -780,6 +780,271 @@ body {
   overflow: hidden;
 }
 
+/* =========================================================
+   Usaha Pintar OS Landing Story System
+   World: Morning cashier counter, 58mm thermal receipt, night close
+   Palette: Day #F2F6F4 / Paper #FFFFFF / Ink #142033 / Night #142033
+   ========================================================= */
+.lp-story-shell {
+  --lp-bg: #f2f6f4;
+  --lp-paper: #ffffff;
+  --lp-ink: #142033;
+  --lp-muted: #475569;
+  --lp-brand: #059669;
+  --lp-cta: #047857;
+  --lp-cta-hover: #065f46;
+  --lp-warn: #9a4d06;
+  --lp-warn-bg: #fef3e7;
+  --lp-loss: #b42318;
+  --lp-loss-bg: #fef1f0;
+  --lp-night: #142033;
+  --lp-night-muted: #cbd5e1;
+  --lp-night-green: #34d399;
+  --lp-rule: rgba(20, 32, 51, 0.14);
+  --lp-rule-soft: rgba(20, 32, 51, 0.08);
+  position: relative;
+  z-index: 1;
+  background-color: #f2f6f4;
+  background-image: none;
+  color: #142033;
+  color-scheme: light;
+}
+
+/* Override global dark-theme utility mappings inside landing story so day stays #F2F6F4 */
+[data-theme="dark"] .lp-story-shell .bg-white {
+  background-color: #ffffff !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+[data-theme="dark"] .lp-story-shell .text-slate-900 {
+  color: #142033 !important;
+}
+
+[data-theme="dark"] .lp-story-shell .text-slate-700,
+[data-theme="dark"] .lp-story-shell .text-slate-600 {
+  color: #475569 !important;
+}
+
+.lp-story-shell :focus-visible {
+  outline: 2px solid #047857;
+  outline-offset: 2px;
+}
+
+.lp-night-surface :focus-visible {
+  outline: 2px solid #34d399;
+  outline-offset: 2px;
+}
+
+.lp-receipt-mono {
+  font-family: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.lp-headline-giant {
+  font-size: clamp(2.75rem, 7vw, 6.5rem);
+  font-weight: 800;
+  line-height: 0.96;
+  letter-spacing: -0.035em;
+}
+
+.lp-section-title {
+  font-size: clamp(1.9rem, 4vw, 3.1rem);
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+}
+
+.lp-cta-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 24px;
+  border-radius: 8px;
+  background-color: #047857;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lp-cta-primary:hover:not(:disabled) {
+  background-color: #065f46;
+}
+
+.lp-cta-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.lp-cta-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.lp-cta-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 24px;
+  border-radius: 8px;
+  background-color: #ffffff;
+  color: #142033;
+  border: 1px solid rgba(20, 32, 51, 0.24);
+  font-size: 15px;
+  font-weight: 600;
+  transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lp-cta-secondary:hover:not(:disabled) {
+  border-color: #142033;
+  background-color: #f8faf9;
+}
+
+.lp-cta-secondary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Sawtooth thermal receipt edges */
+.lp-receipt-paper {
+  position: relative;
+  background-color: #ffffff;
+  color: #142033;
+  box-shadow: 0 18px 40px -24px rgba(20, 32, 51, 0.24), 0 2px 6px rgba(20, 32, 51, 0.06);
+}
+
+.lp-tear-bottom {
+  position: relative;
+}
+
+.lp-tear-bottom::after {
+  content: "";
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -10px;
+  height: 10px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' viewBox='0 0 16 10'%3E%3Cpolygon points='0,0 8,10 16,0' fill='%23ffffff'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-size: 16px 10px;
+  filter: drop-shadow(0 2px 1px rgba(20, 32, 51, 0.08));
+}
+
+.lp-tear-top {
+  position: relative;
+}
+
+.lp-tear-top::before {
+  content: "";
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -10px;
+  height: 10px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' viewBox='0 0 16 10'%3E%3Cpolygon points='0,10 8,0 16,10' fill='%23ffffff'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-size: 16px 10px;
+}
+
+.lp-receipt-dashed {
+  border-top: 1px dashed rgba(20, 32, 51, 0.28);
+}
+
+/* Accessible range input styled for ink/brand ramp */
+.lp-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: rgba(20, 32, 51, 0.14);
+  cursor: pointer;
+}
+
+.lp-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background-color: #047857;
+  border: 3px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(20, 32, 51, 0.3);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lp-range::-webkit-slider-thumb:hover {
+  transform: scale(1.08);
+}
+
+.lp-range::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background-color: #047857;
+  border: 3px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(20, 32, 51, 0.3);
+}
+
+.lp-tilt-stage {
+  perspective: 1100px;
+}
+
+.lp-tilt-card {
+  transform: rotateX(var(--lp-rx, 0deg)) rotateY(var(--lp-ry, 0deg));
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-style: preserve-3d;
+}
+
+@keyframes lp-shake-once {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  60% { transform: translateX(4px); }
+}
+
+.lp-shake-once {
+  animation: lp-shake-once 300ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+@keyframes lp-stamp-drop {
+  0% {
+    opacity: 0;
+    transform: scale(1.18) rotate(-6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-3deg);
+  }
+}
+
+.lp-stamp-drop {
+  animation: lp-stamp-drop 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Scroll-margin offsets so anchors land cleanly below sticky header */
+.lp-anchor {
+  scroll-margin-top: 76px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-story-shell .lp-shake-once,
+  .lp-story-shell .lp-stamp-drop,
+  .lp-story-shell .lp-cta-primary,
+  .lp-story-shell .lp-cta-secondary,
+  .lp-story-shell .lp-tilt-card,
+  .lp-story-shell .lp-range::-webkit-slider-thumb {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skeleton,
   .animate-page-in,
