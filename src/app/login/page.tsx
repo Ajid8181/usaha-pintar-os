@@ -7,7 +7,6 @@ import { GoogleAuthButton } from "@/components/google-auth-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,7 +19,7 @@ export default function LoginPage() {
     if (typeof window === "undefined") return null;
     const errParam = new URLSearchParams(window.location.search).get("error");
     return errParam === "auth_callback_failed"
-      ? "Verifikasi login Google belum berhasil. Silakan coba lagi."
+      ? "Verifikasi masuk dengan Google belum berhasil. Silakan coba lagi."
       : null;
   });
   const [loading, setLoading] = useState(false);
@@ -53,39 +52,43 @@ export default function LoginPage() {
       const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
       window.location.assign(safeNext);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal masuk. Periksa koneksi internet Anda.");
+      setError(err instanceof Error ? err.message : "Gagal masuk. Periksa koneksi internet kamu.");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center px-4 py-12">
+    <div className="public-page-shell relative flex min-h-screen items-center justify-center px-4 py-12">
       <div className="fixed right-4 top-4 z-20">
         <ThemeToggle />
       </div>
 
-      <div className="w-full max-w-md space-y-6 animate-pop-in">
+      <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center">
-          <Link href="/" className="flex items-center">
-            <BrandLogo className="h-10 w-auto object-contain" sizes="180px" priority />
+          <Link href="/" className="flex min-h-[44px] items-center" aria-label="Beranda Usaha Pintar OS">
+            <BrandLogo className="h-9 w-auto object-contain" sizes="180px" priority />
           </Link>
-          <p className="mt-2.5 text-sm text-slate-600">
-            Masuk untuk memantau penjualan dan untung bersih usaha Anda
+          <p className="mt-2 text-sm" style={{ color: "var(--pub-muted)" }}>
+            Masuk untuk memantau penjualan dan untung bersih usahamu
           </p>
         </div>
 
-        <Card className="glass-card overflow-hidden">
+        <Card className="pub-card overflow-hidden shadow-none">
           <CardHeader className="space-y-1 pb-4">
-            <CardTitle className="text-xl font-bold tracking-tight">Masuk ke Akun</CardTitle>
-            <CardDescription>Pilih cara masuk tercepat untuk usaha Anda</CardDescription>
+            <CardTitle className="text-xl font-bold tracking-[-0.02em]" style={{ color: "var(--pub-ink)" }}>
+              Masuk ke Akun
+            </CardTitle>
+            <CardDescription style={{ color: "var(--pub-muted)" }}>
+              Pilih cara masuk untuk usahamu
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {error && (
               <div
                 role="alert"
                 id="login-error"
-                className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
+                className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
               >
                 {error}
               </div>
@@ -99,15 +102,14 @@ export default function LoginPage() {
             />
 
             <div className="relative flex items-center py-0.5">
-              <div className="flex-1 border-t border-slate-200" />
-              <span className="px-3 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+              <div className="flex-1 border-t" style={{ borderColor: "var(--pub-divider)" }} />
+              <span className="px-3 text-xs" style={{ color: "var(--pub-muted)" }}>
                 atau dengan email
               </span>
-              <div className="flex-1 border-t border-slate-200" />
+              <div className="flex-1 border-t" style={{ borderColor: "var(--pub-divider)" }} />
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
-
               <div className="space-y-1.5">
                 <Label htmlFor="email">Email</Label>
                 <Input
@@ -117,19 +119,16 @@ export default function LoginPage() {
                   autoComplete="email"
                   aria-invalid={Boolean(error)}
                   aria-describedby={error ? "login-error" : undefined}
-                  placeholder="nama@usahaanda.id"
+                  placeholder="Contoh: budi@warungmaju.id"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="password">Kata Sandi</Label>
-                  <Link
-                    href="/forgot-password"
-                    className="text-xs font-medium text-emerald-700 hover:underline"
-                  >
+                  <Link href="/forgot-password" className="pub-link text-xs font-medium">
                     Lupa kata sandi?
                   </Link>
                 </div>
@@ -152,29 +151,36 @@ export default function LoginPage() {
                     aria-label={showPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
                     className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
                   >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4 stroke-[1.75]" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4 stroke-[1.75]" aria-hidden="true" />
+                    )}
                   </button>
                 </div>
               </div>
 
-              <Button type="submit" className="btn-emerald-grad w-full h-11 rounded-xl border-0" disabled={loading}>
-                {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-                {loading ? "Memproses..." : "Masuk dengan Email"}
-              </Button>
+              <button type="submit" className="pub-btn-primary w-full gap-2 cursor-pointer" disabled={loading}>
+                {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                {loading ? "Memproses..." : "Masuk"}
+              </button>
             </form>
 
-            <p className="pt-1 text-center text-sm text-slate-600">
+            <p className="pt-1 text-center text-sm" style={{ color: "var(--pub-muted)" }}>
               Belum punya akun?{" "}
-              <Link href="/register" className="font-semibold text-emerald-700 hover:underline">
-                Daftar gratis sekarang
+              <Link href="/register" className="pub-link font-semibold">
+                Daftar gratis
               </Link>
             </p>
           </CardContent>
         </Card>
 
-        <p className="flex items-center justify-center gap-1.5 text-xs text-slate-500">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
-          Data usaha Anda terlindungi & terpisah rapat antar cabang
+        <p
+          className="flex items-center justify-center gap-1.5 text-center text-xs"
+          style={{ color: "var(--pub-muted)" }}
+        >
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0 stroke-[1.75]" style={{ color: "var(--pub-link)" }} aria-hidden="true" />
+          Data setiap usaha dipisahkan berdasarkan usaha aktif dan peran anggota
         </p>
       </div>
     </div>

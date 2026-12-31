@@ -1,63 +1,86 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BrandLogo } from "@/components/brand-logo";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { PublicPageShell } from "@/components/public-page-shell";
 
 export const metadata: Metadata = {
   title: "Tentang Kami",
-  description: "Mengenal misi Usaha Pintar OS membantu pemilik warung, toko, dan kedai kopi di Indonesia.",
+  description:
+    "Usaha Pintar OS membantu pemilik warung, toko kelontong, kedai kopi, dan usaha kecil di Indonesia tahu untung bersihnya setiap hari.",
   alternates: { canonical: "/about" },
 };
 
+// Diisi setelah data resmi pemilik atau badan usaha tersedia.
+const OWNER_IDENTITY = {
+  name: "",
+  address: "",
+  email: "",
+};
+
 export default function AboutPage() {
+  const hasIdentity = Boolean(
+    OWNER_IDENTITY.name || OWNER_IDENTITY.address || OWNER_IDENTITY.email
+  );
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="flex items-center">
-            <BrandLogo className="h-8 w-auto object-contain" sizes="160px" priority />
-          </Link>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-emerald-700"
+    <PublicPageShell>
+      <section className="pub-card space-y-5 p-6 sm:p-10">
+        <h1
+          className="text-2xl font-bold tracking-[-0.02em] sm:text-3xl"
+          style={{ color: "var(--pub-ink)" }}
+        >
+          Tentang Usaha Pintar OS
+        </h1>
+        <p className="max-w-[65ch] text-base leading-relaxed" style={{ color: "var(--pub-body)" }}>
+          Usaha Pintar OS membantu pemilik warung, toko kelontong, kedai kopi, dan usaha kecil di
+          Indonesia tahu untung bersihnya setiap hari, tanpa buku catatan dan istilah akuntansi.
+        </p>
+        <p className="max-w-[65ch] text-base leading-relaxed" style={{ color: "var(--pub-body)" }}>
+          Aplikasi ini dirancang ringan supaya nyaman kamu buka dari HP Android dengan koneksi
+          biasa, dan memisahkan data setiap usaha beserta peran tim yang kamu atur.
+        </p>
+
+        {hasIdentity && (
+          <dl
+            className="space-y-2 border-t pt-5 text-sm"
+            style={{ borderColor: "var(--pub-divider)", color: "var(--pub-body)" }}
           >
-            <ArrowLeft className="h-4 w-4" />
-            Beranda
+            {OWNER_IDENTITY.name && (
+              <div>
+                <dt className="font-semibold" style={{ color: "var(--pub-ink)" }}>
+                  Pengelola
+                </dt>
+                <dd>{OWNER_IDENTITY.name}</dd>
+              </div>
+            )}
+            {OWNER_IDENTITY.address && (
+              <div>
+                <dt className="font-semibold" style={{ color: "var(--pub-ink)" }}>
+                  Alamat
+                </dt>
+                <dd>{OWNER_IDENTITY.address}</dd>
+              </div>
+            )}
+            {OWNER_IDENTITY.email && (
+              <div>
+                <dt className="font-semibold" style={{ color: "var(--pub-ink)" }}>
+                  Email dukungan
+                </dt>
+                <dd>
+                  <a href={`mailto:${OWNER_IDENTITY.email}`} className="pub-link font-medium">
+                    {OWNER_IDENTITY.email}
+                  </a>
+                </dd>
+              </div>
+            )}
+          </dl>
+        )}
+
+        <div className="pt-2">
+          <Link href="/register" className="pub-btn-primary">
+            Daftar gratis
           </Link>
         </div>
-      </header>
-
-      <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6 space-y-8">
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-10 space-y-4">
-          <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
-            Tentang Usaha Pintar OS
-          </h1>
-          <p className="text-base leading-relaxed text-slate-600">
-            Usaha Pintar OS dibuat dengan satu tujuan sederhana: membantu pemilik warung, toko
-            kelontong, kedai kopi, dan usaha kecil di Indonesia tahu pasti berapa untung bersih
-            usahanya setiap hari — tanpa ribet buku catatan dan tanpa istilah akuntansi yang
-            membingungkan.
-          </p>
-          <p className="text-base leading-relaxed text-slate-600">
-            Aplikasi ini dirancang ringan agar nyaman dibuka dari HP Android dengan koneksi biasa,
-            sekaligus aman saat usaha berkembang ke banyak cabang dan punya tim kasir.
-          </p>
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-            <strong>Catatan Identitas Perusahaan (PERLU REVIEW HUKUM):</strong> Cantumkan
-            nama badan hukum, alamat kantor resmi, nomor WhatsApp CS, dan email resmi sebelum
-            promosi publik skala luas.
-          </div>
-          <div className="pt-2">
-            <Link
-              href="/register"
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-700"
-            >
-              Coba Gratis Sekarang
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-        </section>
-      </main>
-    </div>
+      </section>
+    </PublicPageShell>
   );
 }

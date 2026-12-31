@@ -8,7 +8,6 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
 import { toUserErrorMessage } from "@/lib/error-messages";
 import { createClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,7 +19,7 @@ function getPasswordStrength(pw: string): { label: string; score: number; color:
   if (pw.length >= 12) score++;
   if (/[0-9]/.test(pw) || /[^A-Za-z0-9]/.test(pw)) score++;
   if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
-  if (score <= 1) return { label: "Lemah — tambahkan panjang kata sandi", score: 1, color: "bg-rose-500" };
+  if (score <= 1) return { label: "Lemah, tambahkan panjang kata sandi", score: 1, color: "bg-rose-500" };
   if (score === 2) return { label: "Cukup", score: 2, color: "bg-amber-500" };
   if (score === 3) return { label: "Kuat", score: 3, color: "bg-emerald-500" };
   return { label: "Sangat kuat", score: 4, color: "bg-emerald-600" };
@@ -46,12 +45,12 @@ export default function RegisterPage() {
     setSuccessMsg(null);
 
     if (password.length < 8) {
-      setError("Kata sandi minimal 8 karakter agar akun Anda lebih aman.");
+      setError("Kata sandi minimal 8 karakter supaya akun kamu lebih aman.");
       return;
     }
 
     if (!acceptedTerms) {
-      setError("Silakan centang persetujuan Kebijakan Privasi dan Syarat & Ketentuan.");
+      setError("Centang persetujuan Kebijakan Privasi serta Syarat dan Ketentuan dulu.");
       return;
     }
 
@@ -95,43 +94,47 @@ export default function RegisterPage() {
         window.location.assign(safeNext);
       } else {
         setSuccessMsg(
-          "Pendaftaran berhasil! Silakan cek kotak masuk atau folder spam email Anda untuk verifikasi sebelum masuk."
+          "Pendaftaran berhasil. Silakan cek kotak masuk atau folder spam email kamu untuk verifikasi sebelum masuk."
         );
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal mendaftar. Periksa koneksi internet Anda.");
+      setError(err instanceof Error ? err.message : "Gagal mendaftar. Periksa koneksi internet kamu.");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center px-4 py-12">
+    <div className="public-page-shell relative flex min-h-screen items-center justify-center px-4 py-12">
       <div className="fixed right-4 top-4 z-20">
         <ThemeToggle />
       </div>
 
-      <div className="w-full max-w-md space-y-6 animate-pop-in">
+      <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center">
-          <Link href="/" className="flex items-center">
-            <BrandLogo className="h-10 w-auto object-contain" sizes="180px" priority />
+          <Link href="/" className="flex min-h-[44px] items-center" aria-label="Beranda Usaha Pintar OS">
+            <BrandLogo className="h-9 w-auto object-contain" sizes="180px" priority />
           </Link>
-          <p className="mt-2.5 text-sm text-slate-600">
-            Buat akun gratis dan mulai rapi mencatat usaha hari ini
+          <p className="mt-2 text-sm" style={{ color: "var(--pub-muted)" }}>
+            Buat akun gratis dan mulai catat usahamu hari ini
           </p>
         </div>
 
-        <Card className="glass-card overflow-hidden">
+        <Card className="pub-card overflow-hidden shadow-none">
           <CardHeader className="space-y-1 pb-4">
-            <CardTitle className="text-xl font-bold tracking-tight">Daftar Akun Baru</CardTitle>
-            <CardDescription>Cukup 1 menit untuk mulai menggunakan aplikasi</CardDescription>
+            <CardTitle className="text-xl font-bold tracking-[-0.02em]" style={{ color: "var(--pub-ink)" }}>
+              Daftar Akun Baru
+            </CardTitle>
+            <CardDescription style={{ color: "var(--pub-muted)" }}>
+              Cukup 1 menit untuk mulai menggunakan aplikasi
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {error && (
               <div
                 role="alert"
                 id="register-error"
-                className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
+                className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
               >
                 {error}
               </div>
@@ -139,29 +142,28 @@ export default function RegisterPage() {
             {successMsg && (
               <div
                 role="status"
-                className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800"
+                className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800"
               >
                 {successMsg}
               </div>
             )}
 
             <GoogleAuthButton
-              label="Daftar cepat dengan Google"
+              label="Daftar dengan Google"
               nextPath="/onboarding"
               onError={setError}
               disabled={loading}
             />
 
             <div className="relative flex items-center py-0.5">
-              <div className="flex-1 border-t border-slate-200" />
-              <span className="px-3 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+              <div className="flex-1 border-t" style={{ borderColor: "var(--pub-divider)" }} />
+              <span className="px-3 text-xs" style={{ color: "var(--pub-muted)" }}>
                 atau daftar dengan email
               </span>
-              <div className="flex-1 border-t border-slate-200" />
+              <div className="flex-1 border-t" style={{ borderColor: "var(--pub-divider)" }} />
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
-
               <div className="space-y-1.5">
                 <Label htmlFor="fullName">Nama Lengkap</Label>
                 <Input
@@ -190,7 +192,7 @@ export default function RegisterPage() {
                   id="phone"
                   type="tel"
                   autoComplete="tel"
-                  placeholder="0812xxxxxxxx"
+                  placeholder="Contoh: 081234567890"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                 />
@@ -203,7 +205,7 @@ export default function RegisterPage() {
                   type="email"
                   required
                   autoComplete="email"
-                  placeholder="nama@usahaanda.id"
+                  placeholder="Contoh: budi@warungmaju.id"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />
@@ -219,7 +221,7 @@ export default function RegisterPage() {
                     minLength={8}
                     autoComplete="new-password"
                     aria-describedby="password-strength-hint"
-                    placeholder="Minimal 8 karakter (boleh kalimat mudah diingat)"
+                    placeholder="Minimal 8 karakter"
                     className="pr-11"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -230,7 +232,11 @@ export default function RegisterPage() {
                     aria-label={showPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
                     className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
                   >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4 stroke-[1.75]" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4 stroke-[1.75]" aria-hidden="true" />
+                    )}
                   </button>
                 </div>
                 {password && (
@@ -245,50 +251,60 @@ export default function RegisterPage() {
                         />
                       ))}
                     </div>
-                    <p className="text-xs text-slate-600">{strength.label}</p>
+                    <p className="text-xs" style={{ color: "var(--pub-muted)" }}>
+                      {strength.label}
+                    </p>
                   </div>
                 )}
               </div>
 
-              <label className="flex items-start gap-2.5 text-xs leading-relaxed text-slate-600 cursor-pointer">
+              <label
+                htmlFor="accept-terms"
+                className="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-lg py-1 text-xs leading-relaxed select-none"
+                style={{ color: "var(--pub-muted)" }}
+              >
                 <input
+                  id="accept-terms"
                   type="checkbox"
                   checked={acceptedTerms}
                   onChange={(e) => setAcceptedTerms(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
+                  className="mt-0.5 h-6 w-6 shrink-0 cursor-pointer rounded border-slate-300 accent-[#047857] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#047857]"
                   required
                 />
-                <span>
+                <span className="pt-0.5">
                   Saya menyetujui{" "}
-                  <Link href="/terms" className="font-semibold text-emerald-700 hover:underline">
-                    Syarat & Ketentuan
+                  <Link href="/terms" className="pub-link font-semibold">
+                    Syarat dan Ketentuan
                   </Link>{" "}
                   serta pemrosesan data sesuai{" "}
-                  <Link href="/privacy" className="font-semibold text-emerald-700 hover:underline">
+                  <Link href="/privacy" className="pub-link font-semibold">
                     Kebijakan Privasi
                   </Link>{" "}
                   Usaha Pintar OS.
                 </span>
               </label>
 
-              <Button type="submit" className="btn-emerald-grad w-full h-11 rounded-xl border-0" disabled={loading}>
-                {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-                {loading ? "Mendaftarkan..." : "Daftar Gratis Sekarang"}
-              </Button>
+              <button type="submit" className="pub-btn-primary w-full gap-2 cursor-pointer" disabled={loading}>
+                {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                {loading ? "Mendaftarkan..." : "Daftar gratis"}
+              </button>
             </form>
 
-            <p className="pt-1 text-center text-sm text-slate-600">
+            <p className="pt-1 text-center text-sm" style={{ color: "var(--pub-muted)" }}>
               Sudah punya akun?{" "}
-              <Link href="/login" className="font-semibold text-emerald-700 hover:underline">
+              <Link href="/login" className="pub-link font-semibold">
                 Masuk
               </Link>
             </p>
           </CardContent>
         </Card>
 
-        <p className="flex items-center justify-center gap-1.5 text-xs text-slate-500">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
-          Gratis mulai dipakai · Privasi sesuai UU PDP
+        <p
+          className="flex items-center justify-center gap-1.5 text-center text-xs"
+          style={{ color: "var(--pub-muted)" }}
+        >
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0 stroke-[1.75]" style={{ color: "var(--pub-link)" }} aria-hidden="true" />
+          Gratis untuk mulai. Tanpa kartu kredit.
         </p>
       </div>
     </div>
