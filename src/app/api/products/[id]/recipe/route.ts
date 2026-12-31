@@ -53,69 +53,24 @@ export async function PUT(
     );
   }
 
-  // Delete previous recipe rows for this product
-  const { error: delErr } = await ctx.supabase
-    .from("product_recipes")
-    .delete()
-    .eq("business_id", ctx.businessId)
-    .eq("product_id", id);
+  // Validates all ingredients belong to business before replacing recipe atomically
+  const { data, error } = await ctx.supabase.rpc("save_product_recipe_atomic", {
+    p_business_id: ctx.businessId,
+    p_product_id: id,
+    p_items: parsed.data.items,
+  });
 
-  if (delErr) {
+  if (error || !data) {
     return NextResponse.json(
-      { error: toUserErrorMessage(delErr, "Gagal memperbarui resep produk. Pastikan migrasi database sudah dijalankan.") },
+      {
+        error: toUserErrorMessage(
+          error,
+          "Gagal memperbarui resep produk. Pastikan seluruh bahan milik usaha ini."
+        ),
+      },
       { status: 400 }
     );
   }
 
-  let estimatedCost = 0;
-  if (parsed.data.items.length > 0) {
-    const deduped = new Map<string, number>();
-    for (const item of parsed.data.items) {
-      if (item.ingredient_id === id) continue;
-      deduped.set(item.ingredient_id, (deduped.get(item.ingredient_id) ?? 0) + item.quantity);
-    }
-
-    const rows = Array.from(deduped.entries()).map(([ingredient_id, quantity]) => ({
-      business_id: ctx.businessId,
-      product_id: id,
-      ingredient_id,
-      quantity,
-    }));
-
-    if (rows.length > 0) {
-      const { error: insErr } = await ctx.supabase.from("product_recipes").insert(rows);
-      if (insErr) {
-        return NextResponse.json(
-          { error: toUserErrorMessage(insErr, "Gagal menyimpan komposisi bahan.") },
-          { status: 400 }
-        );
-      }
-
-      const ingredientIds = rows.map((r) => r.ingredient_id);
-      const { data: ingData } = await ctx.supabase
-        .from("products")
-        .select("id, cost_price")
-        .eq("business_id", ctx.businessId)
-        .in("id", ingredientIds);
-
-      const costMap = new Map<string, number>();
-      for (const ing of ingData ?? []) {
-        costMap.set(ing.id, Number(ing.cost_price ?? 0));
-      }
-      for (const row of rows) {
-        estimatedCost += (costMap.get(row.ingredient_id) ?? 0) * Number(row.quantity);
-      }
-    }
-  }
-
-  // Update product cost_price from recipe BOM if recipe has items
-  if (parsed.data.items.length > 0 && estimatedCost >= 0) {
-    await ctx.supabase
-      .from("products")
-      .update({ cost_price: Math.round(estimatedCost * 100) / 100 })
-      .eq("id", id)
-      .eq("business_id", ctx.businessId);
-  }
-
-  return NextResponse.json({ ok: true, estimated_cost: Math.round(estimatedCost * 100) / 100 });
+  return NextResponse.json(data);
 }

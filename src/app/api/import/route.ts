@@ -2,11 +2,21 @@ import { NextResponse } from "next/server";
 import { requireApiBusinessContext } from "@/lib/api-auth";
 import { recordAuditLog } from "@/lib/audit";
 import { toUserErrorMessage } from "@/lib/error-messages";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/security";
 import { customerSchema, expenseSchema, productSchema } from "@/lib/validators";
 
 const MAX_ROWS = 500;
 
 export async function POST(request: Request) {
+  const rl = checkRateLimit(`import:${getClientIp(request)}`, 10, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak permintaan impor. Silakan tunggu sebentar." },
+      { status: 429 }
+    );
+  }
+
   // Only Owner can restore/import full JSON backup
   const ctx = await requireApiBusinessContext(["owner"]);
   if ("error" in ctx) return ctx.error;

@@ -184,7 +184,8 @@ export function SalesHistory({
       })),
       subtotal: Number(sale.subtotal),
       discount: Number(sale.discount),
-      taxLabel,
+      taxLabel: sale.tax_label || taxLabel,
+      taxAmount: Number(sale.tax_amount ?? 0),
       total: Number(sale.total),
       cashReceived,
       changeAmount,
@@ -672,6 +673,12 @@ export function SalesHistory({
                       <span>-{formatIDR(selectedSale.discount)}</span>
                     </div>
                   )}
+                  {Number(selectedSale.tax_amount ?? 0) > 0 && (
+                    <div className="flex justify-between">
+                      <span>{selectedSale.tax_label || taxLabel}</span>
+                      <span>{formatIDR(Number(selectedSale.tax_amount))}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between border-t border-slate-200 pt-1 text-sm font-bold">
                     <span>TOTAL</span>
                     <span>{formatIDR(selectedSale.total)}</span>
@@ -810,6 +817,12 @@ export function SalesHistory({
                 <div className="flex justify-between">
                   <span>Diskon</span>
                   <span>-{formatIDR(selectedSale.discount)}</span>
+                </div>
+              )}
+              {Number(selectedSale.tax_amount ?? 0) > 0 && (
+                <div className="flex justify-between">
+                  <span>{selectedSale.tax_label || taxLabel}</span>
+                  <span>{formatIDR(Number(selectedSale.tax_amount))}</span>
                 </div>
               )}
               <div className="flex justify-between font-bold text-xs pt-1">

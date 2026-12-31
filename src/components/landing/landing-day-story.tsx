@@ -51,7 +51,7 @@ const DAY_STEPS: DayStep[] = [
     title: "Tutup kas malam",
     shortLabel: "Tutup kas",
     desc: "Catat modal awal laci sejak buka shift pagi (07.00), lalu hitung uang fisik saat tutup toko untuk melihat selisih tunai sebelum pulang.",
-    footnote: "Data buka dan tutup shift saat ini tersimpan di browser perangkat yang kamu pakai.",
+    footnote: "Penting: riwayat buka dan tutup shift saat ini tersimpan di browser perangkat ini saja, belum disinkronkan ke cloud.",
     routeLabel: "/shifts",
     imageSrc: "/images/app/shifts.jpg",
     imageWidth: 1601,

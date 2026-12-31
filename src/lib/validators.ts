@@ -1,5 +1,15 @@
 import { z } from "zod";
 import { isValidIndonesianPhone, normalizeIndonesianPhone } from "@/lib/phone";
+import { isSafeMediaUrl } from "@/lib/security";
+
+const safeMediaUrlSchema = z
+  .string()
+  .trim()
+  .refine((v) => isSafeMediaUrl(v), {
+    message: "URL media harus menggunakan https:// atau tautan aplikasi yang valid",
+  })
+  .nullable()
+  .optional();
 
 const optionalPhoneSchema = z
   .string()
@@ -56,7 +66,7 @@ export const businessSchema = z.object({
   category: z.string().trim().min(2, "Kategori minimal 2 karakter").max(60),
   address: z.string().trim().max(250).optional().default(""),
   phone: optionalPhoneSchema,
-  logo_url: z.string().trim().url().nullable().optional(),
+  logo_url: safeMediaUrlSchema,
   timezone: z.enum(["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"]).optional(),
   operating_hours: operatingHoursSchema.optional(),
   receipt_settings: receiptSettingsSchema.optional(),
@@ -93,9 +103,9 @@ export const productSchema = z.object({
   sell_price: z.coerce.number().min(0, "Harga jual tidak boleh negatif"),
   wholesale_price: z.coerce.number().min(0).nullable().optional().default(null),
   wholesale_min_qty: z.coerce.number().int().min(1).optional().default(1),
-  stock: z.coerce.number().int("Stok harus bilangan bulat").min(0, "Stok tidak boleh negatif"),
-  min_stock: z.coerce.number().int("Stok minimum harus bilangan bulat").min(0, "Stok minimum tidak boleh negatif"),
-  image_url: z.string().trim().url().nullable().optional(),
+  stock: z.coerce.number().finite().min(0, "Stok tidak boleh negatif"),
+  min_stock: z.coerce.number().finite().min(0, "Stok minimum tidak boleh negatif"),
+  image_url: safeMediaUrlSchema,
   variants: z.array(productVariantSchema).max(20).optional().default([]),
   is_active: z.boolean().optional().default(true),
 });
@@ -116,7 +126,7 @@ export const stockAdjustmentSchema = z.object({
   type: z.enum(["in", "out", "adjustment"], {
     message: "Tipe penyesuaian stok tidak valid",
   }),
-  quantity: z.coerce.number().int("Jumlah harus bilangan bulat").min(0, "Jumlah tidak boleh negatif"),
+  quantity: z.coerce.number().finite().min(0, "Jumlah tidak boleh negatif"),
   note: z.string().trim().max(200).optional().default(""),
 });
 
@@ -130,6 +140,7 @@ export const customerSchema = z.object({
 
 export const saleItemInputSchema = z.object({
   product_id: z.string().uuid("ID produk tidak valid"),
+  variant_id: z.string().trim().min(1).max(60).nullable().optional(),
   quantity: z.coerce.number().int().min(1, "Kuantitas minimal 1"),
 });
 
@@ -166,7 +177,7 @@ export const expenseSchema = z.object({
   payment_method: z.enum(["cash", "transfer", "qris", "debit", "credit"]).default("cash"),
   expense_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD"),
   is_inventory_purchase: z.boolean().optional().default(false),
-  receipt_url: z.string().trim().url().nullable().optional(),
+  receipt_url: safeMediaUrlSchema,
   is_recurring: z.boolean().optional().default(false),
   recurring_day: z.coerce.number().int().min(1).max(28).nullable().optional(),
 });
@@ -174,5 +185,5 @@ export const expenseSchema = z.object({
 export const profileSchema = z.object({
   full_name: z.string().trim().min(2, "Nama lengkap minimal 2 karakter").max(100),
   phone: optionalPhoneSchema,
-  avatar_url: z.string().trim().url().nullable().optional(),
+  avatar_url: safeMediaUrlSchema,
 });

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { ACTIVE_BUSINESS_COOKIE } from "@/lib/business-context";
 import { isHttpsRequest } from "@/lib/security";
 
@@ -9,6 +9,9 @@ const switchSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json({ error: "Layanan database belum dikonfigurasi." }, { status: 503 });
+  }
   const supabase = await createClient();
   const {
     data: { user },

@@ -1,14 +1,22 @@
 import { NextResponse } from "next/server";
 import { requireApiBusinessContext } from "@/lib/api-auth";
-import { recordAuditLog } from "@/lib/audit";
 import { toUserErrorMessage } from "@/lib/error-messages";
-import { isUuid } from "@/lib/security";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { getClientIp, isUuid } from "@/lib/security";
 import { voidSaleSchema } from "@/lib/validators";
 
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const rl = checkRateLimit(`void:${getClientIp(request)}`, 30, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak permintaan pembatalan. Silakan tunggu sebentar." },
+      { status: 429 }
+    );
+  }
+
   const ctx = await requireApiBusinessContext(["owner", "admin", "manager"]);
   if ("error" in ctx) return ctx.error;
 
@@ -26,51 +34,20 @@ export async function POST(
     );
   }
 
-  const reason = parsed.data.reason;
-
+  // Restores product, variant, BOM ingredients, reverses loyalty points,
+  // records void metadata and audit log inside one atomic transaction.
   const { data, error } = await ctx.supabase.rpc("void_sale_atomic", {
     p_business_id: ctx.businessId,
     p_sale_id: id,
+    p_reason: parsed.data.reason,
   });
 
-  if (error) {
+  if (error || !data) {
     return NextResponse.json(
       { error: toUserErrorMessage(error, "Gagal membatalkan transaksi.") },
       { status: 400 }
     );
   }
 
-  const voidedAt = new Date().toISOString();
-  // Persist void metadata (gracefully ignore if migration columns not applied yet)
-  await ctx.supabase
-    .from("sales")
-    .update({
-      void_reason: reason,
-      voided_by: ctx.user.id,
-      voided_at: voidedAt,
-    })
-    .eq("id", id)
-    .eq("business_id", ctx.businessId);
-
-  await recordAuditLog(ctx.supabase, {
-    businessId: ctx.businessId,
-    actorId: ctx.user.id,
-    action: "sale.void",
-    entityType: "sales",
-    entityId: id,
-    metadata: {
-      invoice_number: data?.invoice_number ?? null,
-      reason,
-      voided_at: voidedAt,
-    },
-  });
-
-  return NextResponse.json({
-    sale: {
-      ...data,
-      void_reason: reason,
-      voided_by: ctx.user.id,
-      voided_at: voidedAt,
-    },
-  });
+  return NextResponse.json({ sale: data });
 }

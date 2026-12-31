@@ -150,6 +150,11 @@ export interface Sale {
   status: SaleStatus;
   subtotal: number;
   discount: number;
+  tax_amount?: number;
+  tax_label?: string;
+  points_redeemed?: number;
+  points_discount?: number;
+  points_earned?: number;
   total: number;
   total_cost: number;
   profit: number;
@@ -168,6 +173,8 @@ export interface SaleItem {
   sale_id: string;
   product_id: string | null;
   product_name: string;
+  variant_id?: string | null;
+  variant_name?: string | null;
   quantity: number;
   unit_price: number;
   unit_cost: number;

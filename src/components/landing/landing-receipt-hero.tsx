@@ -383,7 +383,7 @@ export function LandingReceiptHero() {
                   </span>
                   <span className="lp-receipt-mono mt-0 shrink-0 text-right text-[11px] font-medium text-[#047857] sm:mt-1 sm:text-left">
                     {formatRupiahInt(item.price)}
-                    <span className="block text-[10px] font-normal text-[#475569]">
+                    <span className="block text-[11px] font-normal text-[#475569]">
                       HPP {formatRupiahInt(item.cost)}
                     </span>
                   </span>

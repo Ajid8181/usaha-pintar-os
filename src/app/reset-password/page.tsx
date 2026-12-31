@@ -103,7 +103,7 @@ export default function ResetPasswordPage() {
           <CardHeader>
             <CardTitle>Buat Kata Sandi Baru</CardTitle>
             <CardDescription>
-              Gunakan minimal 6 karakter untuk keamanan akun Anda
+              Gunakan minimal 8 karakter untuk keamanan akun Anda
             </CardDescription>
           </CardHeader>
           <CardContent>

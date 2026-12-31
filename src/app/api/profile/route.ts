@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { toUserErrorMessage } from "@/lib/error-messages";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { profileSchema } from "@/lib/validators";
 
 export async function PATCH(request: Request) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json({ error: "Layanan database belum dikonfigurasi." }, { status: 503 });
+  }
   const supabase = await createClient();
   const {
     data: { user },

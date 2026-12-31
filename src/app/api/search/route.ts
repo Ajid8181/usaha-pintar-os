@@ -1,7 +1,17 @@
 import { NextResponse } from "next/server";
 import { requireApiBusinessContext } from "@/lib/api-auth";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/security";
 
 export async function GET(request: Request) {
+  const rl = checkRateLimit(`search:${getClientIp(request)}`, 120, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak pencarian. Silakan tunggu sebentar." },
+      { status: 429 }
+    );
+  }
+
   const ctx = await requireApiBusinessContext();
   if ("error" in ctx) return ctx.error;
 

@@ -1,13 +1,23 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { requireApiBusinessContext } from "@/lib/api-auth";
 import { recordAuditLog } from "@/lib/audit";
 import { toUserErrorMessage } from "@/lib/error-messages";
-import { isUuid } from "@/lib/security";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { getClientIp, getTrustedAppOrigin, isUuid } from "@/lib/security";
 
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const rl = checkRateLimit(`invite-resend:${getClientIp(request)}`, 20, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak permintaan. Silakan tunggu sebentar." },
+      { status: 429 }
+    );
+  }
+
   const ctx = await requireApiBusinessContext(["owner", "admin"]);
   if ("error" in ctx) return ctx.error;
 
@@ -16,13 +26,15 @@ export async function PATCH(
     return NextResponse.json({ error: "ID undangan tidak valid." }, { status: 400 });
   }
 
+  // Rotate token on resend & extend expiry 7 days
+  const newToken = crypto.randomBytes(24).toString("base64url");
   const newExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
   const { data, error } = await ctx.supabase
     .from("business_invitations")
-    .update({ expires_at: newExpiry, status: "pending" })
+    .update({ token: newToken, expires_at: newExpiry, status: "pending" })
     .eq("id", id)
     .eq("business_id", ctx.businessId)
-    .select("id, business_id, email, role, token, status, expires_at, created_at")
+    .select("id, business_id, email, role, status, expires_at, created_at")
     .maybeSingle();
 
   if (error || !data) {
@@ -32,10 +44,10 @@ export async function PATCH(
     );
   }
 
-  const origin = new URL(request.url).origin;
+  const origin = getTrustedAppOrigin();
   return NextResponse.json({
     invitation: data,
-    inviteUrl: `${origin}/invite/${data.token}`,
+    inviteUrl: `${origin}/invite/${newToken}`,
   });
 }
 

@@ -6,43 +6,56 @@ import { trackLandingCta } from "@/lib/landing-analytics";
 
 /**
  * Tombol daftar menempel di bawah layar mobile setelah hero lewat,
- * lalu otomatis tersembunyi saat ajakan penutup terlihat.
+ * lalu otomatis tersembunyi saat ajakan penutup terlihat atau sudah dilewati (footer).
  */
 export function LandingStickyCta() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    const hero = document.getElementById("hero");
-    const closing = document.getElementById("penutup");
-    if (!hero || !closing || !("IntersectionObserver" in window)) return;
+    let rafId = 0;
 
-    let heroGone = false;
-    let closingSeen = false;
+    const evaluate = () => {
+      const hero = document.getElementById("hero");
+      const closing = document.getElementById("penutup");
+      if (!hero) {
+        setVisible(false);
+        return;
+      }
 
-    const update = () => setVisible(heroGone && !closingSeen);
+      const heroRect = hero.getBoundingClientRect();
+      const heroPassed = heroRect.bottom <= 48;
 
-    const heroObserver = new IntersectionObserver(
-      (entries) => {
-        heroGone = !entries[0]?.isIntersecting;
-        update();
-      },
-      { threshold: 0.05 }
-    );
+      let closingReachedOrPassed = false;
+      if (closing) {
+        const closingRect = closing.getBoundingClientRect();
+        // Hide while #penutup is visible AND after scrolling past it into <footer>
+        closingReachedOrPassed = closingRect.top <= window.innerHeight - 40;
+      }
 
-    const closingObserver = new IntersectionObserver(
-      (entries) => {
-        closingSeen = Boolean(entries[0]?.isIntersecting);
-        update();
-      },
-      { threshold: 0.08 }
-    );
+      setVisible(heroPassed && !closingReachedOrPassed);
+    };
 
-    heroObserver.observe(hero);
-    closingObserver.observe(closing);
+    const schedule = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        evaluate();
+      });
+    };
+
+    evaluate();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+
+    // Re-evaluate once dynamically imported #penutup mounts
+    const mo = new MutationObserver(() => schedule());
+    mo.observe(document.body, { childList: true, subtree: true });
 
     return () => {
-      heroObserver.disconnect();
-      closingObserver.disconnect();
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      mo.disconnect();
+      if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, []);
 

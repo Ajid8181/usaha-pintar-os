@@ -2,11 +2,21 @@ import { NextResponse } from "next/server";
 import { requireApiBusinessContext } from "@/lib/api-auth";
 import { parseCsvRows } from "@/lib/csv";
 import { toUserErrorMessage } from "@/lib/error-messages";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/security";
 import { productSchema } from "@/lib/validators";
 
 const MAX_IMPORT_ROWS = 200;
 
 export async function POST(request: Request) {
+  const rl = checkRateLimit(`prod-import:${getClientIp(request)}`, 15, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak permintaan impor produk. Silakan tunggu sebentar." },
+      { status: 429 }
+    );
+  }
+
   const ctx = await requireApiBusinessContext(["owner", "admin", "manager"]);
   if ("error" in ctx) return ctx.error;
 

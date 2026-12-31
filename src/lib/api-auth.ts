@@ -1,11 +1,20 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { toUserErrorMessage } from "@/lib/error-messages";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { ACTIVE_BUSINESS_COOKIE } from "@/lib/business-context";
 import type { BusinessRole } from "@/types/database";
 
 export async function requireApiBusinessContext(allowedRoles?: BusinessRole[]) {
+  if (!isSupabaseConfigured()) {
+    return {
+      error: NextResponse.json(
+        { error: "Layanan database belum dikonfigurasi." },
+        { status: 503 }
+      ),
+    };
+  }
+
   const supabase = await createClient();
   const {
     data: { user },

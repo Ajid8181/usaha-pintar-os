@@ -1,14 +1,22 @@
 import { NextResponse } from "next/server";
 import { requireApiBusinessContext } from "@/lib/api-auth";
-import { recordAuditLog } from "@/lib/audit";
 import { toUserErrorMessage } from "@/lib/error-messages";
-import { isUuid } from "@/lib/security";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { getClientIp, isUuid } from "@/lib/security";
 import { debtEntrySchema } from "@/lib/validators";
 
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const rl = checkRateLimit(`debt:${getClientIp(request)}`, 40, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak permintaan pencatatan piutang. Silakan tunggu sebentar." },
+      { status: 429 }
+    );
+  }
+
   const ctx = await requireApiBusinessContext(["owner", "admin", "manager", "cashier"]);
   if ("error" in ctx) return ctx.error;
 
@@ -26,71 +34,25 @@ export async function POST(
     );
   }
 
-  const { data: customer, error: fetchErr } = await ctx.supabase
-    .from("customers")
-    .select("id, name, debt_balance")
-    .eq("id", id)
-    .eq("business_id", ctx.businessId)
-    .maybeSingle();
-
-  if (fetchErr || !customer) {
-    return NextResponse.json(
-      { error: toUserErrorMessage(fetchErr, "Pelanggan tidak ditemukan.") },
-      { status: 404 }
-    );
-  }
-
-  const currentDebt = Number(customer.debt_balance ?? 0);
-  const amount = Number(parsed.data.amount);
-
-  if (parsed.data.type === "payment" && amount > currentDebt) {
-    return NextResponse.json(
-      { error: "Nominal pembayaran melebihi sisa hutang pelanggan." },
-      { status: 400 }
-    );
-  }
-
-  const nextDebt =
-    parsed.data.type === "debt"
-      ? currentDebt + amount
-      : Math.max(0, currentDebt - amount);
-
-  const { data: updated, error: updateErr } = await ctx.supabase
-    .from("customers")
-    .update({ debt_balance: nextDebt })
-    .eq("id", id)
-    .eq("business_id", ctx.businessId)
-    .select()
-    .maybeSingle();
-
-  if (updateErr || !updated) {
-    return NextResponse.json(
-      { error: toUserErrorMessage(updateErr, "Gagal memperbarui sisa hutang pelanggan.") },
-      { status: 400 }
-    );
-  }
-
-  const { data: log } = await ctx.supabase
-    .from("customer_debt_logs")
-    .insert({
-      business_id: ctx.businessId,
-      customer_id: id,
-      type: parsed.data.type,
-      amount,
-      note: parsed.data.note,
-      created_by: ctx.user.id,
-    })
-    .select()
-    .maybeSingle();
-
-  await recordAuditLog(ctx.supabase, {
-    businessId: ctx.businessId,
-    actorId: ctx.user.id,
-    action: parsed.data.type === "debt" ? "customer.debt_add" : "customer.debt_payment",
-    entityType: "customers",
-    entityId: id,
-    metadata: { amount, previous_debt: currentDebt, new_debt: nextDebt, note: parsed.data.note },
+  // Row-level lock (FOR UPDATE) + balance update + ledger row + audit log in one atomic transaction
+  const { data, error } = await ctx.supabase.rpc("record_customer_debt_atomic", {
+    p_business_id: ctx.businessId,
+    p_customer_id: id,
+    p_type: parsed.data.type,
+    p_amount: parsed.data.amount,
+    p_note: parsed.data.note,
   });
 
-  return NextResponse.json({ customer: updated, log: log ?? null }, { status: 201 });
+  if (error || !data) {
+    return NextResponse.json(
+      { error: toUserErrorMessage(error, "Gagal memperbarui sisa hutang pelanggan.") },
+      { status: 400 }
+    );
+  }
+
+  const result = data as { customer: Record<string, unknown>; log: Record<string, unknown> | null };
+  return NextResponse.json(
+    { customer: result.customer, log: result.log ?? null },
+    { status: 201 }
+  );
 }

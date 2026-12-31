@@ -12,6 +12,7 @@ const PROTECTED_PREFIXES = [
   "/reports",
   "/analytics",
   "/settings",
+  "/shifts",
   "/onboarding",
 ];
 

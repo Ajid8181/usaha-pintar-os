@@ -160,7 +160,7 @@ export function SettingsManager({
   // Members & Invitations state
   const [members, setMembers] = useState<BusinessMember[]>(initialMembers);
   const [pendingInvites, setPendingInvites] = useState<
-    Array<{ id: string; email: string; role: BusinessRole; token: string; expires_at: string }>
+    Array<{ id: string; email: string; role: BusinessRole; expires_at: string }>
   >([]);
   const [lastInviteUrl, setLastInviteUrl] = useState<string | null>(null);
   const [inviteEmail, setInviteEmail] = useState("");

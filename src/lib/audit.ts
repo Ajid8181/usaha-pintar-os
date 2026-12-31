@@ -10,6 +10,7 @@ export interface AuditLogInput {
     | "product.price_change"
     | "product.delete"
     | "sale.void"
+    | "sale.large_discount"
     | "expense.update"
     | "expense.delete"
     | "customer.debt_add"
@@ -28,22 +29,24 @@ export interface AuditLogInput {
 }
 
 /**
- * Best-effort audit log writer. Never breaks the main transaction if the
- * audit_logs migration has not yet been applied in an environment.
+ * Audit log writer routed through the SECURITY DEFINER RPC `record_audit_log`
+ * so direct table INSERT permissions can remain revoked from authenticated users.
  */
 export async function recordAuditLog(
   supabase: SupabaseClient,
   input: AuditLogInput
 ): Promise<void> {
   try {
-    await supabase.from("audit_logs").insert({
-      business_id: input.businessId,
-      actor_id: input.actorId,
-      action: input.action,
-      entity_type: input.entityType,
-      entity_id: input.entityId ?? null,
-      metadata: input.metadata ?? {},
+    const { error } = await supabase.rpc("record_audit_log", {
+      p_business_id: input.businessId,
+      p_action: input.action,
+      p_entity_type: input.entityType,
+      p_entity_id: input.entityId ?? null,
+      p_metadata: input.metadata ?? {},
     });
+    if (error) {
+      console.warn("[audit] rpc skipped:", error.message);
+    }
   } catch (err) {
     console.warn("[audit] skipped:", err instanceof Error ? err.message : String(err));
   }

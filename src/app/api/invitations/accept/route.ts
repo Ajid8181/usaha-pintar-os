@@ -2,14 +2,27 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ACTIVE_BUSINESS_COOKIE } from "@/lib/business-context";
 import { toUserErrorMessage } from "@/lib/error-messages";
-import { isHttpsRequest } from "@/lib/security";
-import { createClient } from "@/lib/supabase/server";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { getClientIp, isHttpsRequest } from "@/lib/security";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 
 const acceptSchema = z.object({
   token: z.string().trim().min(10, "Tautan undangan tidak valid."),
 });
 
 export async function POST(request: Request) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json({ error: "Layanan database belum dikonfigurasi." }, { status: 503 });
+  }
+
+  const rl = checkRateLimit(`invite-accept:${getClientIp(request)}`, 15, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak percobaan menerima undangan. Silakan tunggu sebentar." },
+      { status: 429 }
+    );
+  }
+
   const supabase = await createClient();
   const {
     data: { user },

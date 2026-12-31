@@ -47,7 +47,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import type { Customer, PaymentMethod, Product, Sale } from "@/types/database";
+import type { Customer, PaymentMethod, Product, ProductVariant, Sale } from "@/types/database";
 
 interface PosTerminalProps {
   businessId?: string;
@@ -78,7 +78,25 @@ interface HoldOrder {
 
 interface CartItem {
   product: Product;
+  variant?: ProductVariant | null;
   quantity: number;
+}
+
+function getCartLineKey(item: Pick<CartItem, "product" | "variant">): string {
+  return `${item.product.id}::${item.variant?.id ?? ""}`;
+}
+
+function getCartUnitPrice(item: CartItem): number {
+  if (item.variant) {
+    return Math.max(0, Number(item.product.sell_price) + Number(item.variant.price_diff || 0));
+  }
+  const wholesaleActive =
+    item.product.wholesale_price != null &&
+    Number(item.product.wholesale_price) > 0 &&
+    item.quantity >= Number(item.product.wholesale_min_qty ?? 1);
+  return wholesaleActive
+    ? Number(item.product.wholesale_price)
+    : Number(item.product.sell_price);
 }
 
 interface ReceiptSnapshot {
@@ -174,47 +192,58 @@ export function PosTerminal({
     );
   });
 
-  function addToCart(product: Product) {
+  function addToCart(product: Product, variant: ProductVariant | null = null) {
     if (product.stock <= 0) return;
+    if (variant && typeof variant.stock === "number" && variant.stock <= 0) return;
+    const targetKey = getCartLineKey({ product, variant });
     setError(null);
     setCart((prev) => {
-      const existing = prev.find((item) => item.product.id === product.id);
+      const totalForProduct = prev
+        .filter((item) => item.product.id === product.id)
+        .reduce((sum, item) => sum + item.quantity, 0);
+      if (totalForProduct >= product.stock) return prev;
+      const existing = prev.find((item) => getCartLineKey(item) === targetKey);
       if (existing) {
-        if (existing.quantity >= product.stock) return prev;
+        const variantCap =
+          variant && typeof variant.stock === "number" ? variant.stock : Number.POSITIVE_INFINITY;
+        if (existing.quantity >= variantCap) return prev;
         return prev.map((item) =>
-          item.product.id === product.id
+          getCartLineKey(item) === targetKey
             ? { ...item, quantity: item.quantity + 1 }
             : item
         );
       }
-      return [...prev, { product, quantity: 1 }];
+      return [...prev, { product, variant, quantity: 1 }];
     });
   }
 
-  function updateQty(productId: string, delta: number) {
+  function updateQty(lineKey: string, delta: number) {
     setCart((prev) =>
       prev
         .map((item) => {
-          if (item.product.id !== productId) return item;
+          if (getCartLineKey(item) !== lineKey) return item;
           const next = item.quantity + delta;
           if (next <= 0) return null;
-          if (next > item.product.stock) return item;
+          const otherQtyForProduct = prev
+            .filter(
+              (other) =>
+                other.product.id === item.product.id && getCartLineKey(other) !== lineKey
+            )
+            .reduce((sum, other) => sum + other.quantity, 0);
+          const variantCap =
+            item.variant && typeof item.variant.stock === "number"
+              ? item.variant.stock
+              : Number.POSITIVE_INFINITY;
+          if (next + otherQtyForProduct > item.product.stock || next > variantCap) {
+            return item;
+          }
           return { ...item, quantity: next };
         })
         .filter((item): item is CartItem => item !== null)
     );
   }
 
-  const subtotal = cart.reduce((sum, item) => {
-    const wholesaleActive =
-      item.product.wholesale_price != null &&
-      Number(item.product.wholesale_price) > 0 &&
-      item.quantity >= Number(item.product.wholesale_min_qty ?? 1);
-    const unitPrice = wholesaleActive
-      ? Number(item.product.wholesale_price)
-      : Number(item.product.sell_price);
-    return sum + unitPrice * item.quantity;
-  }, 0);
+  const subtotal = cart.reduce((sum, item) => sum + getCartUnitPrice(item) * item.quantity, 0);
   const selectedCustomerObj = customers.find((c) => c.id === customerId) ?? null;
   const availablePoints = Number(selectedCustomerObj?.loyalty_points ?? 0);
   const clampedRedeemPoints =
@@ -222,11 +251,13 @@ export function PosTerminal({
       ? Math.min(availablePoints, Math.max(0, Math.floor(Number(pointsToRedeem) || 0)))
       : 0;
   const pointsDiscount = clampedRedeemPoints * Number(loyaltySettings.point_value ?? 0);
-
-  const discountAmount = Math.min(
+  const manualDiscountAmount = computeDiscountAmount(
     subtotal,
-    computeDiscountAmount(subtotal, discountType, Number(discountValue) || 0) + pointsDiscount
+    discountType,
+    Number(discountValue) || 0
   );
+
+  const discountAmount = Math.min(subtotal, manualDiscountAmount + pointsDiscount);
   const afterDiscount = Math.max(0, subtotal - discountAmount);
   const taxAmount = computeTaxAmount(afterDiscount, taxEnabled, taxPercent);
   const totalDue = afterDiscount + taxAmount;
@@ -254,12 +285,15 @@ export function PosTerminal({
     setError(null);
     setLoading(true);
 
-    const snapshotItems = cart.map((item) => ({
-      name: item.product.name,
-      qty: item.quantity,
-      price: Number(item.product.sell_price),
-      subtotal: Number(item.product.sell_price) * item.quantity,
-    }));
+    const snapshotItems = cart.map((item) => {
+      const unitPrice = getCartUnitPrice(item);
+      return {
+        name: item.variant ? `${item.product.name} (${item.variant.name})` : item.product.name,
+        qty: item.quantity,
+        price: unitPrice,
+        subtotal: unitPrice * item.quantity,
+      };
+    });
     const selectedCustomer = customers.find((c) => c.id === customerId);
     const savedNotes = isCash
       ? appendCashNote(notes, cashReceivedNum, cashChange)
@@ -272,12 +306,13 @@ export function PosTerminal({
         body: JSON.stringify({
           customer_id: customerId || null,
           payment_method: paymentMethod,
-          discount: discountAmount,
+          discount: manualDiscountAmount,
           points_redeemed: clampedRedeemPoints,
           notes: savedNotes,
           idempotency_key: idempotencyKeyRef.current,
           items: cart.map((item) => ({
             product_id: item.product.id,
+            variant_id: item.variant?.id ?? null,
             quantity: item.quantity,
           })),
         }),
@@ -289,24 +324,36 @@ export function PosTerminal({
         return;
       }
 
+      const soldByProduct = new Map<string, number>();
+      for (const c of cart) {
+        soldByProduct.set(c.product.id, (soldByProduct.get(c.product.id) ?? 0) + c.quantity);
+      }
       // Update local stock immediately
       setProducts((prev) =>
         prev.map((p) => {
-          const sold = cart.find((c) => c.product.id === p.id);
-          return sold ? { ...p, stock: p.stock - sold.quantity } : p;
+          const soldQty = soldByProduct.get(p.id);
+          return soldQty ? { ...p, stock: Math.max(0, Number(p.stock) - soldQty) } : p;
         })
       );
 
+      const serverSale = data.sale as Sale;
+      const serverDiscount =
+        typeof serverSale.discount === "number" ? Number(serverSale.discount) : discountAmount;
+      const serverTax =
+        typeof serverSale.tax_amount === "number" ? Number(serverSale.tax_amount) : taxAmount;
+      const serverTotal =
+        typeof serverSale.total === "number" ? Number(serverSale.total) : totalDue;
+
       setReceipt({
-        sale: data.sale,
+        sale: serverSale,
         items: snapshotItems,
         customerName: selectedCustomer?.name ?? "Pelanggan Umum",
         customerPhone: selectedCustomer?.phone ?? "",
-        discountAmount,
-        taxAmount,
-        totalDue,
+        discountAmount: serverDiscount,
+        taxAmount: serverTax,
+        totalDue: serverTotal,
         cashReceived: isCash ? cashReceivedNum : null,
-        changeAmount: isCash ? cashChange : null,
+        changeAmount: isCash ? Math.max(0, cashReceivedNum - serverTotal) : null,
       });
       setMobileCartOpen(false);
       setShowWaPrompt(false);
@@ -766,16 +813,17 @@ export function PosTerminal({
                     <button
                       key={v.id}
                       type="button"
+                      disabled={typeof v.stock === "number" && v.stock <= 0}
                       onClick={() => {
-                        addToCart(variantPickerProduct);
-                        setNotes((prev) =>
-                          prev ? `${prev} · Varian: ${v.name}` : `Varian: ${v.name}`
-                        );
+                        addToCart(variantPickerProduct, v);
                         setVariantPickerProduct(null);
                       }}
-                      className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm hover:border-emerald-400 cursor-pointer"
+                      className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm hover:border-emerald-400 disabled:opacity-50 cursor-pointer"
                     >
-                      <span className="font-semibold text-slate-900">{v.name}</span>
+                      <span className="font-semibold text-slate-900">
+                        {v.name}
+                        {typeof v.stock === "number" ? ` (Stok ${v.stock})` : ""}
+                      </span>
                       <span className="font-bold text-emerald-700 tabular-nums">
                         {formatIDR(Number(variantPickerProduct.sell_price) + Number(v.price_diff || 0))}
                       </span>
@@ -982,24 +1030,30 @@ export function PosTerminal({
                 </p>
               ) : (
                 <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
-                  {cart.map((item) => (
+                  {cart.map((item) => {
+                    const lineKey = getCartLineKey(item);
+                    const unitPrice = getCartUnitPrice(item);
+                    const displayName = item.variant
+                      ? `${item.product.name} (${item.variant.name})`
+                      : item.product.name;
+                    return (
                     <div
-                      key={item.product.id}
+                      key={lineKey}
                       className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 p-2.5"
                     >
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-slate-900">
-                          {item.product.name}
+                          {displayName}
                         </p>
-                        <p className="text-xs text-slate-600">
-                          {formatIDR(item.product.sell_price)} × {item.quantity}
+                        <p className="text-xs text-slate-600 tabular-nums">
+                          {formatIDR(unitPrice)} × {item.quantity}
                         </p>
                       </div>
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => updateQty(item.product.id, -1)}
-                          aria-label={`Kurangi jumlah ${item.product.name}`}
+                          onClick={() => updateQty(lineKey, -1)}
+                          aria-label={`Kurangi jumlah ${displayName}`}
                           className="flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 cursor-pointer"
                         >
                           <Minus className="h-3.5 w-3.5" />
@@ -1009,23 +1063,24 @@ export function PosTerminal({
                         </span>
                         <button
                           type="button"
-                          onClick={() => updateQty(item.product.id, 1)}
-                          aria-label={`Tambah jumlah ${item.product.name}`}
+                          onClick={() => updateQty(lineKey, 1)}
+                          aria-label={`Tambah jumlah ${displayName}`}
                           className="flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 cursor-pointer"
                         >
                           <Plus className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"
-                          onClick={() => updateQty(item.product.id, -item.quantity)}
-                          aria-label={`Hapus ${item.product.name} dari keranjang`}
+                          onClick={() => updateQty(lineKey, -item.quantity)}
+                          aria-label={`Hapus ${displayName} dari keranjang`}
                           className="flex h-9 w-9 items-center justify-center rounded-md text-rose-600 hover:bg-rose-50 cursor-pointer"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
                     </div>
-                  ))}
+                  );
+                  })}
                 </div>
               )}
 

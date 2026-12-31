@@ -3,21 +3,23 @@ import { NextResponse } from "next/server";
 import { requireApiBusinessContext } from "@/lib/api-auth";
 import { recordAuditLog } from "@/lib/audit";
 import { toUserErrorMessage } from "@/lib/error-messages";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { getClientIp, getTrustedAppOrigin } from "@/lib/security";
 import { inviteMemberSchema } from "@/lib/validators";
 
 export async function GET() {
   const ctx = await requireApiBusinessContext(["owner", "admin"]);
   if ("error" in ctx) return ctx.error;
 
+  // Never expose raw invitation tokens in list responses (SEC-12)
   const { data, error } = await ctx.supabase
     .from("business_invitations")
-    .select("id, business_id, email, role, token, status, expires_at, created_at")
+    .select("id, business_id, email, role, status, expires_at, created_at")
     .eq("business_id", ctx.businessId)
     .eq("status", "pending")
     .order("created_at", { ascending: false });
 
   if (error) {
-    // Gracefully return empty list if migration not yet applied
     if (/does not exist/i.test(error.message ?? "")) {
       return NextResponse.json({ invitations: [] });
     }
@@ -31,6 +33,14 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const rl = checkRateLimit(`invite-create:${getClientIp(request)}`, 20, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak permintaan undangan. Silakan tunggu sebentar." },
+      { status: 429 }
+    );
+  }
+
   const ctx = await requireApiBusinessContext(["owner", "admin"]);
   if ("error" in ctx) return ctx.error;
 
@@ -43,12 +53,11 @@ export async function POST(request: Request) {
     );
   }
 
-  const origin = new URL(request.url).origin;
+  const origin = getTrustedAppOrigin();
   const email = parsed.data.email.toLowerCase();
   const token = crypto.randomBytes(24).toString("base64url");
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
-  // Revoke any older pending invite for the same email in this business
   await ctx.supabase
     .from("business_invitations")
     .update({ status: "revoked" })
@@ -67,7 +76,7 @@ export async function POST(request: Request) {
       invited_by: ctx.user.id,
       expires_at: expiresAt,
     })
-    .select("id, business_id, email, role, token, status, expires_at, created_at")
+    .select("id, business_id, email, role, status, expires_at, created_at")
     .maybeSingle();
 
   if (error || !data) {

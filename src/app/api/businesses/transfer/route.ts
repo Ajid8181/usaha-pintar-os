@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireApiBusinessContext } from "@/lib/api-auth";
 import { toUserErrorMessage } from "@/lib/error-messages";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/security";
 
 const transferSchema = z.object({
   targetMemberId: z.string().uuid("Pilih anggota tujuan yang valid."),
@@ -9,6 +11,14 @@ const transferSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const rl = checkRateLimit(`biz-transfer:${getClientIp(request)}`, 5, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak percobaan transfer kepemilikan. Silakan tunggu sebentar." },
+      { status: 429 }
+    );
+  }
+
   const ctx = await requireApiBusinessContext(["owner"]);
   if ("error" in ctx) return ctx.error;
 
