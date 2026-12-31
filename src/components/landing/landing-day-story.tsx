@@ -90,7 +90,9 @@ function AndroidFrame({
 }) {
   return (
     <div
-      className={`relative mx-auto w-full max-w-[660px] rounded-[28px] border p-2.5 sm:p-3 transition-colors duration-700 ${
+      className={`relative mx-auto w-full ${
+        allSteps ? "max-w-[540px]" : "max-w-[660px]"
+      } rounded-[26px] border p-2.5 transition-colors duration-700 ${
         isNight
           ? "border-white/22 bg-[#0B1220] shadow-[0_28px_64px_-28px_rgba(0,0,0,0.75)]"
           : "border-[#142033]/24 bg-[#142033] shadow-[0_28px_60px_-28px_rgba(20,32,51,0.38)]"
@@ -230,16 +232,16 @@ export function LandingDayStory() {
       {/* Desktop pinned view (>= 1024px & motion allowed): centered Android frame */}
       {motion.allowPin ? (
         <div
-          className={`relative z-10 mx-auto flex min-h-screen max-w-6xl flex-col justify-center px-6 pt-20 pb-12 lg:px-8 ${
+          className={`relative z-10 mx-auto flex h-screen max-h-[920px] min-h-[680px] max-w-6xl flex-col justify-center px-6 pt-16 pb-6 lg:px-8 ${
             isNightView ? "lp-night-surface text-white" : "text-[#142033]"
           }`}
         >
-          <div className="mx-auto max-w-3xl text-center space-y-3">
-            <h2 className="lp-section-title">
+          <div className="mx-auto max-w-4xl text-center space-y-2">
+            <h2 className="text-balance text-[clamp(1.85rem,3.4vw,2.75rem)] font-bold leading-[1.08] tracking-[-0.025em]">
               Sehari di kedaimu, dari buka toko sampai tutup kas
             </h2>
             <p
-              className={`mx-auto lp-body-copy ${
+              className={`mx-auto max-w-[58ch] text-[17px] leading-[1.5] ${
                 isNightView ? "text-[#CBD5E1]" : "text-[#475569]"
               }`}
             >
@@ -248,7 +250,7 @@ export function LandingDayStory() {
           </div>
 
           {/* Centered plain Android device frame */}
-          <div className="mt-8">
+          <div className="mt-6">
             <AndroidFrame
               activeStep={activeStep}
               allSteps={DAY_STEPS}
@@ -258,8 +260,8 @@ export function LandingDayStory() {
           </div>
 
           {/* Active step caption + 4-step switcher */}
-          <div className="mx-auto mt-6 w-full max-w-3xl text-center">
-            <div className="min-h-[82px] space-y-1.5">
+          <div className="mx-auto mt-5 w-full max-w-3xl text-center">
+            <div className="min-h-[72px] space-y-1">
               <p
                 className={`text-[15px] font-semibold tabular-nums ${
                   isNightView ? "text-[#34D399]" : "text-[#047857]"
@@ -268,7 +270,7 @@ export function LandingDayStory() {
                 {activeStep.time} · {activeStep.title}
               </p>
               <p
-                className={`mx-auto max-w-[60ch] text-[16px] leading-relaxed ${
+                className={`mx-auto max-w-[60ch] text-[15px] leading-relaxed ${
                   isNightView ? "text-[#CBD5E1]" : "text-[#475569]"
                 }`}
               >
@@ -288,7 +290,7 @@ export function LandingDayStory() {
             <div
               role="tablist"
               aria-label="Pilih layar dalam sehari"
-              className="mt-5 grid grid-cols-4 gap-2 border-t pt-4 border-current/12"
+              className="mt-3 grid grid-cols-4 gap-2 border-t pt-3 border-current/12"
             >
               {DAY_STEPS.map((step, idx) => {
                 const active = idx === activeIdx;

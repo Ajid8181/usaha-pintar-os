@@ -40,9 +40,9 @@ export function LandingReportSection() {
         zoomTargetRef.current,
         { scale: 1 },
         {
-          scale: 1.42,
+          scale: 1.24,
           ease: "power3.out",
-          transformOrigin: "82% 94%",
+          transformOrigin: "96% 94%",
           scrollTrigger: {
             trigger: sectionRef.current,
             start: "top 60%",
@@ -98,7 +98,7 @@ export function LandingReportSection() {
               <div
                 ref={zoomTargetRef}
                 className="will-change-transform"
-                style={{ transformOrigin: "82% 94%" }}
+                style={{ transformOrigin: "96% 94%" }}
               >
                 <Image
                   src="/images/app/reports.jpg"
