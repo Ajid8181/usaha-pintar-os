@@ -105,6 +105,7 @@ const jsonLd = [
     name: "Usaha Pintar OS",
     url: SITE_URL,
     logo: `${SITE_URL}/logo.png`,
+    sameAs: ["https://www.instagram.com/usahapintaros"],
   },
 ];
 
@@ -191,19 +192,44 @@ export default function LandingPage() {
                 Masih ragu cara mulai?
               </p>
               <p className="text-[14px] text-[#475569] tabular-nums">
-                Hubungi tim di WhatsApp +62 821-3904-831
+                Hubungi tim di WhatsApp +62 821-3904-831 atau ikuti @usahapintaros di Instagram.
               </p>
             </div>
-            <LandingTrackedLink
-              href="https://wa.me/628213904831?text=Halo%20Usaha%20Pintar%20OS%2C%20saya%20mau%20tanya%20tentang%20aplikasi."
-              eventName="cta_whatsapp_faq"
-              location="faq"
-              external
-              className="lp-cta-secondary gap-2"
-            >
-              <MessageCircle className="h-4 w-4 stroke-[1.75]" aria-hidden="true" />
-              Chat WhatsApp
-            </LandingTrackedLink>
+            <div className="flex flex-wrap items-center gap-3 sm:shrink-0">
+              <LandingTrackedLink
+                href="https://wa.me/628213904831?text=Halo%20Usaha%20Pintar%20OS%2C%20saya%20mau%20tanya%20tentang%20aplikasi."
+                eventName="cta_whatsapp_faq"
+                location="faq"
+                external
+                className="lp-cta-secondary gap-2"
+              >
+                <MessageCircle className="h-4 w-4 stroke-[1.75]" aria-hidden="true" />
+                Chat WhatsApp
+              </LandingTrackedLink>
+              <LandingTrackedLink
+                href="https://www.instagram.com/usahapintaros"
+                eventName="cta_instagram_faq"
+                location="faq"
+                external
+                className="lp-cta-secondary gap-2"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                >
+                  <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+                  <circle cx="12" cy="12" r="4" />
+                  <circle cx="17.5" cy="6.5" r="0.75" fill="currentColor" stroke="none" />
+                </svg>
+                Instagram
+              </LandingTrackedLink>
+            </div>
           </div>
         </section>
 
@@ -263,6 +289,17 @@ export default function LandingPage() {
                   className="inline-flex min-h-[36px] items-center font-semibold text-[#047857] hover:underline tabular-nums"
                 >
                   WhatsApp +62 821-3904-831
+                </LandingTrackedLink>
+              </li>
+              <li>
+                <LandingTrackedLink
+                  href="https://www.instagram.com/usahapintaros"
+                  eventName="cta_instagram_footer"
+                  location="footer"
+                  external
+                  className="inline-flex min-h-[36px] items-center font-semibold text-[#047857] hover:underline"
+                >
+                  Instagram @usahapintaros
                 </LandingTrackedLink>
               </li>
             </ul>

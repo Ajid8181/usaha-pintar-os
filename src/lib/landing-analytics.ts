@@ -8,7 +8,9 @@ export type LandingCtaName =
   | "cta_register_sticky_mobile"
   | "cta_demo_hero"
   | "cta_whatsapp_faq"
-  | "cta_whatsapp_footer";
+  | "cta_whatsapp_footer"
+  | "cta_instagram_faq"
+  | "cta_instagram_footer";
 
 type GtagFn = (command: "event", eventName: string, params?: Record<string, string>) => void;
 
