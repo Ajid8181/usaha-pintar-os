@@ -9,6 +9,8 @@ import {
   addMenuItemToReceipt,
   computeNetProfit,
   createInitialReceiptState,
+  formatReceiptCode,
+  formatReceiptDateID,
   formatRupiahInt,
   getLowStockAlerts,
   resetReceiptState,
@@ -41,6 +43,23 @@ export function LandingReceiptHero() {
 
   const preset = BUSINESS_PRESETS[state.presetId];
   const alerts = getLowStockAlerts(state);
+
+  // Tanggal dan tahun kode struk diisi di browser agar tidak beku di tanggal build statis.
+  const [receiptClock, setReceiptClock] = useState<{ year: number | null; dateLabel: string }>({
+    year: null,
+    dateLabel: "",
+  });
+
+  useEffect(() => {
+    const now = new Date();
+    const id = window.requestAnimationFrame(() => {
+      setReceiptClock({
+        year: now.getFullYear(),
+        dateLabel: formatReceiptDateID(now),
+      });
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, []);
 
   // Initial thermal receipt print-in animation (<= 1.2s, never hides headline/buttons)
   useEffect(() => {
@@ -217,7 +236,9 @@ export function LandingReceiptHero() {
                 {preset.receiptTitle}
               </p>
               <p className="text-[12px] text-[#475569]">
-                {preset.receiptCode} · {preset.receiptDate}
+                {receiptClock.year
+                  ? `${formatReceiptCode(receiptClock.year, preset.receiptSeq)} · ${receiptClock.dateLabel}`
+                  : `SIM-${preset.receiptSeq}`}
               </p>
             </div>
 

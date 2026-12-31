@@ -10,7 +10,6 @@ interface TapAttempt {
 }
 
 const DEMO_AMOUNT = 36_000;
-const DEMO_KEY = "checkout-kopi-0148";
 
 export function LandingIdempotencyDemo() {
   const [attempts, setAttempts] = useState<TapAttempt[]>([]);
@@ -40,22 +39,22 @@ export function LandingIdempotencyDemo() {
             Tetap satu transaksi saat sinyal putus-nyambung
           </h2>
           <p className="text-[16px] leading-relaxed text-[#475569]">
-            Saat antrean ramai dan jari mengetuk tombol Bayar dua kali, server memeriksa kunci transaksi unik supaya penjualan dan stok produk utama tidak tercatat ganda.
+            Saat antrean ramai dan jari mengetuk tombol Bayar dua kali, aplikasi langsung mengenali kalau itu pesanan yang sama supaya penjualan dan stok produk utama tidak tercatat ganda.
           </p>
           <p className="text-[13px] text-[#475569]">
-            Pengaman transaksi ganda berjalan di server lewat indeks unik untuk penjualan dan stok produk utama.
+            Pengaman transaksi ganda berjalan otomatis di server untuk penjualan dan stok produk utama.
           </p>
         </div>
 
         <div className="rounded-[10px] border border-[#142033]/14 bg-white p-5 sm:p-7 lg:col-span-7">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#142033]/12 pb-4">
-            <div>
+            <div className="flex flex-wrap items-center gap-2">
               <p className="text-[14px] font-semibold text-[#142033]">
-                Simulasi tap ganda
+                Simulasi ketuk ganda
               </p>
-              <p className="text-[12px] text-[#475569] tabular-nums">
-                Kunci: {DEMO_KEY}
-              </p>
+              <span className="inline-flex items-center rounded-[4px] border border-[#142033]/16 bg-[#F2F6F4] px-2 py-0.5 text-[12px] font-medium text-[#142033]">
+                Data simulasi
+              </span>
             </div>
             <button
               type="button"
@@ -63,7 +62,7 @@ export function LandingIdempotencyDemo() {
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] px-3 text-[13px] font-medium text-[#475569] hover:text-[#142033] cursor-pointer"
             >
               <RotateCcw className="h-4 w-4 stroke-[1.75]" aria-hidden="true" />
-              Reset
+              Ulang
             </button>
           </div>
 
@@ -81,7 +80,7 @@ export function LandingIdempotencyDemo() {
                 onClick={handlePayTap}
                 className="lp-cta-primary w-full cursor-pointer"
               >
-                Bayar sekarang
+                Coba bayar
               </button>
 
               <p className="text-[12px] text-[#475569]">
@@ -102,7 +101,7 @@ export function LandingIdempotencyDemo() {
               <div aria-live="polite" className="min-h-[104px] space-y-2">
                 {attempts.length === 0 ? (
                   <p className="text-[13px] text-[#475569]">
-                    Belum ada ketukan. Tekan Bayar sekarang untuk mencoba.
+                    Belum ada ketukan. Ketuk Coba bayar untuk mulai.
                   </p>
                 ) : (
                   attempts.map((a) => (
@@ -131,7 +130,7 @@ export function LandingIdempotencyDemo() {
               <p className="text-[12px] text-[#475569]">
                 {attempts.length > 1
                   ? `${attempts.length} ketukan diterima, stok produk utama tetap berkurang 1 kali.`
-                  : "Satu kunci transaksi hanya menghasilkan satu struk."}
+                  : "Satu pesanan tetap menghasilkan satu struk."}
               </p>
             </div>
           </div>

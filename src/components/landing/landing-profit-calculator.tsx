@@ -177,7 +177,7 @@ export function LandingProfitCalculator() {
                 >
                   {ctrl.label}
                 </label>
-                <div className="flex items-center rounded-[6px] border border-[#142033]/20 bg-white px-2.5">
+                <div className="flex shrink-0 items-center rounded-[6px] border border-[#142033]/20 bg-white px-2.5">
                   <span className="text-[13px] font-medium text-[#475569]">Rp</span>
                   <input
                     id={`${ctrl.id}-num`}
@@ -186,7 +186,7 @@ export function LandingProfitCalculator() {
                     aria-label={`Nominal ${ctrl.label}`}
                     value={ctrl.value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")}
                     onChange={(e) => ctrl.setter(parseNumeric(e.target.value, ctrl.max))}
-                    className="h-11 w-28 bg-transparent pl-1 text-right text-[14px] font-semibold text-[#142033] tabular-nums focus:outline-none"
+                    className="h-11 w-28 min-w-[112px] bg-transparent pl-1 text-right text-[14px] font-semibold text-[#142033] tabular-nums focus:outline-none sm:w-32"
                   />
                 </div>
               </div>
@@ -224,7 +224,6 @@ export function LandingProfitCalculator() {
         <div className="rounded-[10px] border border-[#142033]/14 bg-white p-5 sm:p-7 lg:col-span-7">
           <div className="mb-4 flex items-center justify-between gap-2 text-[13px] text-[#475569]">
             <span className="font-semibold text-[#142033]">Alur potongan omzet</span>
-            <span className="text-[12px] tabular-nums">Integer rupiah</span>
           </div>
 
           <svg

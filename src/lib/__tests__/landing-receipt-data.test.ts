@@ -4,6 +4,8 @@ import {
   addMenuItemToReceipt,
   computeNetProfit,
   createInitialReceiptState,
+  formatReceiptCode,
+  formatReceiptDateID,
   formatRupiahInt,
   getLowStockAlerts,
   resetReceiptState,
@@ -100,5 +102,13 @@ describe("landing-receipt-data", () => {
     expect(formatRupiahInt(560_000)).toBe("Rp560.000");
     expect(formatRupiahInt(-125_000)).toBe("-Rp125.000");
     expect(formatRupiahInt(0)).toBe("Rp0");
+  });
+
+  it("memformat kode dan tanggal struk secara dinamis sesuai tahun berjalan", () => {
+    expect(formatReceiptCode(2027, "0148")).toBe("SIM-2027-0148");
+    const sample = new Date("2027-01-05T03:00:00.000Z");
+    const formatted = formatReceiptDateID(sample);
+    expect(formatted).toContain("2027");
+    expect(formatted).toContain("05");
   });
 });

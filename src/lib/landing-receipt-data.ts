@@ -28,8 +28,7 @@ export interface BusinessPresetConfig {
   id: BusinessPresetId;
   tabLabel: string;
   receiptTitle: string;
-  receiptDate: string;
-  receiptCode: string;
+  receiptSeq: string;
   initialSales: number;
   initialCogs: number;
   fixedOperatingCost: number;
@@ -78,8 +77,7 @@ export const BUSINESS_PRESETS: Record<BusinessPresetId, BusinessPresetConfig> = 
     id: "coffee",
     tabLabel: "Kedai kopi",
     receiptTitle: "Kedai Kopi Nusantara",
-    receiptDate: "31 Des 2026",
-    receiptCode: "SIM-2026-0148",
+    receiptSeq: "0148",
     initialSales: 1_250_000,
     initialCogs: 480_000,
     fixedOperatingCost: 210_000,
@@ -115,8 +113,7 @@ export const BUSINESS_PRESETS: Record<BusinessPresetId, BusinessPresetConfig> = 
     id: "warung",
     tabLabel: "Warung",
     receiptTitle: "Warung Mba Sari",
-    receiptDate: "31 Des 2026",
-    receiptCode: "SIM-2026-0092",
+    receiptSeq: "0092",
     initialSales: 980_000,
     initialCogs: 710_000,
     fixedOperatingCost: 95_000,
@@ -152,8 +149,7 @@ export const BUSINESS_PRESETS: Record<BusinessPresetId, BusinessPresetConfig> = 
     id: "toko",
     tabLabel: "Toko",
     receiptTitle: "Toko Harian Makmur",
-    receiptDate: "31 Des 2026",
-    receiptCode: "SIM-2026-0211",
+    receiptSeq: "0211",
     initialSales: 1_640_000,
     initialCogs: 1_280_000,
     fixedOperatingCost: 140_000,
@@ -198,6 +194,19 @@ export function computeNetProfit(
   const safeCogs = Math.trunc(cogs);
   const safeOp = Math.trunc(operatingCost);
   return safeSales - safeCogs - safeOp;
+}
+
+export function formatReceiptDateID(date: Date): string {
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  }).format(date);
+}
+
+export function formatReceiptCode(year: number, seq: string): string {
+  return `SIM-${year}-${seq}`;
 }
 
 export function formatRupiahInt(amount: number): string {

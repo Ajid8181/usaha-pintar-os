@@ -7,6 +7,7 @@ import {
   LandingBelowFold,
   LandingClosingFold,
 } from "@/components/landing/landing-below-fold";
+import { LandingCurrentYear } from "@/components/landing/landing-current-year";
 import { LandingFaq, type FaqItem } from "@/components/landing/landing-faq";
 import { LandingNav } from "@/components/landing/landing-nav";
 import { LandingReceiptHero } from "@/components/landing/landing-receipt-hero";
@@ -66,11 +67,11 @@ const FAQS: FaqItem[] = [
   },
   {
     q: "Apakah ada biaya untuk mulai mencoba?",
-    a: "Tidak ada. Kamu bisa langsung mendaftar gratis dan mencatat penjualan pertama tanpa kartu kredit.",
+    a: "Untuk saat ini gratis sepenuhnya. Kamu bisa memakai semua fitur kasir, stok, laporan, dan pengaturan tim tanpa kartu kredit.",
   },
   {
     q: "Bagaimana kalau kasir mengetuk tombol Bayar dua kali saat sinyal lemah?",
-    a: "Setiap checkout membawa kunci unik. Bila permintaan yang sama terkirim ulang, server mengembalikan transaksi yang sudah tercatat sehingga stok produk utama tidak terpotong dua kali.",
+    a: "Saat jari tidak sengaja mengetuk dua kali atau sinyal putus-nyambung, aplikasi otomatis mengenali kalau itu pesanan yang sama. Jadi satu penjualan hanya tercatat sekali dan stok produk utama tidak terpotong dua kali.",
   },
   {
     q: "Apakah belanja stok membuat untung bersih terpotong dua kali?",
@@ -269,7 +270,7 @@ export default function LandingPage() {
         </div>
 
         <div className="border-t border-[#142033]/12 px-4 py-4 text-center text-[12px] text-[#475569]">
-          © {new Date().getFullYear()} Usaha Pintar OS
+          © <LandingCurrentYear buildYear={new Date().getFullYear()} /> Usaha Pintar OS
         </div>
       </footer>
 

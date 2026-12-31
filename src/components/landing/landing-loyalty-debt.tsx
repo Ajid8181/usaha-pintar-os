@@ -35,6 +35,9 @@ export function LandingLoyaltyDebt() {
           <div>
             <div className="flex items-start justify-between gap-3">
               <div>
+                <span className="mb-2 inline-flex items-center rounded-[4px] border border-[#142033]/16 bg-[#F2F6F4] px-2 py-0.5 text-[12px] font-medium text-[#142033]">
+                  Data simulasi
+                </span>
                 <h3 className="text-[18px] font-semibold text-[#142033]">
                   Cap poin loyalitas
                 </h3>
@@ -97,6 +100,9 @@ export function LandingLoyaltyDebt() {
           <div>
             <div className="flex items-start justify-between gap-3">
               <div>
+                <span className="mb-2 inline-flex items-center rounded-[4px] border border-[#142033]/16 bg-[#F2F6F4] px-2 py-0.5 text-[12px] font-medium text-[#142033]">
+                  Data simulasi
+                </span>
                 <h3 className="text-[18px] font-semibold text-[#142033]">
                   Buku bon dan piutang
                 </h3>
