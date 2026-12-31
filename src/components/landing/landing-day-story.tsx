@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Image from "next/image";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -13,7 +14,11 @@ interface DayStep {
   title: string;
   desc: string;
   footnote?: string;
-  slotLabel: string;
+  routeLabel: string;
+  imageSrc: string;
+  imageWidth: number;
+  imageHeight: number;
+  imageAlt: string;
   isNight?: boolean;
 }
 
@@ -23,25 +28,41 @@ const DAY_STEPS: DayStep[] = [
     title: "Buka shift",
     desc: "Catat modal awal di laci kasir sebelum pelanggan pertama datang supaya uang kembalian dan omzet tunai tercatat rapi.",
     footnote: "Data buka dan tutup shift saat ini tersimpan di browser perangkat yang kamu pakai.",
-    slotLabel: "Slot screenshot asli: /shifts (buka shift)",
+    routeLabel: "/shifts",
+    imageSrc: "/images/app/shifts.jpg",
+    imageWidth: 1601,
+    imageHeight: 895,
+    imageAlt: "Tampilan halaman Shift Kasir dan Tutup Kas Usaha Pintar OS untuk mencatat modal awal laci",
   },
   {
     time: "10.30",
     title: "Catat penjualan",
     desc: "Terima Tunai, QRIS, Transfer, atau Debit dengan nominal cepat dan kembalian otomatis. Cetak struk 58mm atau 80mm, atau kirim ke WhatsApp pelanggan.",
-    slotLabel: "Slot screenshot asli: /pos (kasir)",
+    routeLabel: "/pos",
+    imageSrc: "/images/app/pos.jpg",
+    imageWidth: 1596,
+    imageHeight: 998,
+    imageAlt: "Tampilan halaman Kasir Usaha Pintar OS dengan pencarian, scan barcode, pilihan produk, dan keranjang belanja",
   },
   {
     time: "15.00",
-    title: "Stok bahan terpotong",
-    desc: "Saat satu cup es kopi susu terjual, susu, biji kopi, dan kemasan ikut berkurang sesuai resep. Peringatan muncul ketika bahan mendekati batas minimum.",
-    slotLabel: "Slot screenshot asli: /stock (stok bahan)",
+    title: "Produk dan stok",
+    desc: "Pantau harga modal, harga jual, margin, dan jumlah stok setiap produk dalam satu tabel. Kamu juga bisa mengatur resep bahan supaya stok terpotong otomatis saat terjual.",
+    routeLabel: "/products",
+    imageSrc: "/images/app/products.jpg",
+    imageWidth: 1598,
+    imageHeight: 996,
+    imageAlt: "Tampilan halaman Daftar Produk Usaha Pintar OS dengan harga modal, harga jual, margin, dan stok",
   },
   {
     time: "22.00",
     title: "Tutup kas malam",
     desc: "Hitung uang fisik di laci, cocokkan dengan total penjualan tunai hari ini, lalu simpan rekap sebelum pulang.",
-    slotLabel: "Slot screenshot asli: /shifts (tutup kas malam)",
+    routeLabel: "/shifts",
+    imageSrc: "/images/app/shifts.jpg",
+    imageWidth: 1601,
+    imageHeight: 895,
+    imageAlt: "Tampilan halaman Shift Kasir dan Tutup Kas Usaha Pintar OS untuk memantau penjualan tunai dan rekap tutup kas",
     isNight: true,
   },
 ];
@@ -209,22 +230,25 @@ export function LandingDayStory() {
             </div>
 
             <div className="lg:col-span-7">
-              <div className="lp-receipt-paper rounded-[8px] border border-[#142033]/14 p-8 sm:p-10">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#142033]/20 pb-4 text-[13px]">
+              <div className="lp-receipt-paper rounded-[8px] border border-[#142033]/14 p-4 sm:p-5">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#142033]/20 pb-3 text-[13px]">
                   <span className="font-semibold text-[#142033]">
                     {activeStep.time} · {activeStep.title}
                   </span>
-                  <span className="text-[12px] text-[#475569]">
-                    Menunggu screenshot asli
+                  <span className="text-[12px] text-[#475569] tabular-nums">
+                    Tangkapan layar asli · {activeStep.routeLabel}
                   </span>
                 </div>
-                <div className="mt-6 flex aspect-[16/10] w-full flex-col items-center justify-center rounded-[6px] border border-dashed border-[#142033]/24 bg-[#F2F6F4] p-6 text-center">
-                  <p className="text-[15px] font-semibold text-[#142033]">
-                    {activeStep.slotLabel}
-                  </p>
-                  <p className="mt-2 max-w-md text-[13px] text-[#475569]">
-                    Ruang ini disediakan untuk tangkapan layar aplikasi asli tanpa UI tiruan.
-                  </p>
+                <div className="overflow-hidden rounded-[6px] border border-[#142033]/12 bg-[#04120D]">
+                  <Image
+                    key={`${activeStep.time}-${activeStep.imageSrc}`}
+                    src={activeStep.imageSrc}
+                    alt={activeStep.imageAlt}
+                    width={activeStep.imageWidth}
+                    height={activeStep.imageHeight}
+                    sizes="(max-width: 1024px) 100vw, 660px"
+                    className="block h-auto w-full object-contain"
+                  />
                 </div>
               </div>
             </div>
@@ -282,11 +306,15 @@ export function LandingDayStory() {
                   </div>
 
                   <div className="md:col-span-6">
-                    <div className="flex aspect-[16/10] w-full flex-col items-center justify-center rounded-[6px] border border-dashed border-[#142033]/24 bg-[#F2F6F4] p-4 text-center text-[#142033]">
-                      <p className="text-[14px] font-semibold">{step.slotLabel}</p>
-                      <p className="mt-1 text-[12px] text-[#475569]">
-                        Ruang tangkapan layar aplikasi asli.
-                      </p>
+                    <div className="overflow-hidden rounded-[6px] border border-[#142033]/16 bg-[#04120D]">
+                      <Image
+                        src={step.imageSrc}
+                        alt={step.imageAlt}
+                        width={step.imageWidth}
+                        height={step.imageHeight}
+                        sizes="(max-width: 768px) 100vw, 520px"
+                        className="block h-auto w-full object-contain"
+                      />
                     </div>
                   </div>
                 </div>

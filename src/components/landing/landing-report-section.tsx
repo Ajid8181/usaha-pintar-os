@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import Image from "next/image";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -83,21 +84,23 @@ export function LandingReportSection() {
         <div className="lg:col-span-7">
           <div
             ref={sheetRef}
-            className="lp-receipt-paper lp-tear-bottom rounded-t-[6px] border border-[#142033]/14 bg-[#F2F6F4] p-6 sm:p-8"
+            className="lp-receipt-paper lp-tear-bottom rounded-t-[6px] border border-[#142033]/14 bg-[#F2F6F4] p-4 sm:p-5"
           >
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#142033]/20 pb-3 text-[13px]">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#142033]/20 pb-3 text-[13px]">
               <span className="font-semibold text-[#142033]">Laporan untung dan rugi</span>
-              <span className="text-[12px] text-[#475569]">
-                Menunggu screenshot asli
+              <span className="text-[12px] text-[#475569] tabular-nums">
+                Tangkapan layar asli · /reports
               </span>
             </div>
-            <div className="flex aspect-[16/10] w-full flex-col items-center justify-center rounded-[6px] border border-dashed border-[#142033]/26 bg-white p-6 text-center">
-              <p className="text-[15px] font-semibold text-[#142033]">
-                Slot screenshot asli: /reports
-              </p>
-              <p className="mt-2 max-w-md text-[13px] text-[#475569]">
-                Ruang ini disiapkan untuk tangkapan layar halaman laporan asli beserta tombol Unduh CSV dan Simpan atau Cetak PDF.
-              </p>
+            <div className="overflow-hidden rounded-[6px] border border-[#142033]/12 bg-[#04120D]">
+              <Image
+                src="/images/app/reports.jpg"
+                alt="Tampilan Laporan Keuangan Usaha Pintar OS dengan penjualan kotor, HPP, beban operasional, untung bersih, tombol Unduh CSV, dan Simpan atau Cetak PDF"
+                width={1597}
+                height={997}
+                sizes="(max-width: 1024px) 100vw, 660px"
+                className="block h-auto w-full object-contain"
+              />
             </div>
           </div>
         </div>
